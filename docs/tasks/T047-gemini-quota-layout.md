@@ -8,4 +8,4 @@ Gemini 复用 GPT 的额度窗口组件。完整模式含订阅方案、大字�
 - `npm.cmd test -- tests/unit/renderer/quota.test.ts tests/unit/services/gemini.test.ts` 通过 15 项。
 - `npm.cmd run test:smoke -- gemini.spec.ts reset-cards.spec.ts pet-mode.spec.ts --grep 'Gemini skins|reset cards keep|global mode switches' --output=.tmp/T047-smoke` 通过 3 项，包含两种模式、0% 和未提供、账户页与 GPT 回归验证。截图保存在该输出目录。
 - 滚动清理了主目录的 T045 PR 草稿、T044/T045 联合冒烟产物及 T045 工作树内的两份测试 profile、独立冒烟结果与草稿。保留工作树及其跟踪文件。
-- 未运行真实账户或安装包测试。下一步为 T048 集成和审查。
+- 未运行真实账户或安装包测试。已与 T048 集成，见 [PR #46](https://github.com/Forest-Wood/DesktopPlay/pull/46)，待审查。

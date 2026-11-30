@@ -4,7 +4,7 @@
 
 ## 当前任务
 
-- [T048／R049](tasks/T048-quick-pet-switch.md) 已实现配对桌宠一键切换。分支 `feat/T048-quick-pet-switch` 基于 T047 的 `158c411`，当前工作区未提交，待审查。构建、47 项相关单测、隔离 Electron 交互及 Edge 演示通过。
+- [T048／R049](tasks/T048-quick-pet-switch.md) 已实现配对桌宠一键切换。分支 `feat/T048-quick-pet-switch` 基于 T047 的 `158c411`，实现提交为 `5cf8ce2`，与 T047 一同提交 [PR #46](https://github.com/Forest-Wood/DesktopPlay/pull/46)，待审查。构建、47 项相关单测、隔离 Electron 交互及 Edge 演示通过。
 
 - [T047／R048](tasks/T047-gemini-quota-layout.md) 已实现 Gemini 双列额度气泡，通过构建、15 项单测与 3 项隔离 Electron 冒烟，待审查。
 
