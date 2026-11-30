@@ -4,7 +4,7 @@
 
 ## 当前任务
 
-- [T049／R050](tasks/T049-release-v230.md) 正在准备 v2.3.0，基准为 v2.2.1，本地版本校验和构建通过。
+- [T049／R050](tasks/T049-release-v230.md) 已发布 [v2.3.0](https://github.com/Forest-Wood/DesktopPlay/releases/tag/v2.3.0)，标签指向主线 `7eb48be`。完整 Windows CI、发布工作流及六项公开附件的下载校验均通过。[发布 PR #47](https://github.com/Forest-Wood/DesktopPlay/pull/47)
 - [T047／R048](tasks/T047-gemini-quota-layout.md) 与 [T048／R049](tasks/T048-quick-pet-switch.md) 已通过 [PR #46](https://github.com/Forest-Wood/DesktopPlay/pull/46) 合入主线 `a440330`，提供 Gemini 双列额度气泡与双桌宠快捷切换。
 
 - [T046／R047](tasks/T046-release-v221.md) 已将 T043–T045 发布为补丁版 v2.2.1，发布提交为 `fbd7a8e`。完整 Windows CI 和发布工作流通过，六项公开下载的大小与摘要已复核。[PR #44](https://github.com/Forest-Wood/DesktopPlay/pull/44) · [v2.2.1](https://github.com/Forest-Wood/DesktopPlay/releases/tag/v2.2.1)
