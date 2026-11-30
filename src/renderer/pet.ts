@@ -1,3 +1,4 @@
+import { PET_LABELS, quickSwitchTarget } from '../shared/quick-switch';
 import { COMPLETION_SOURCES, DEFAULT_BUBBLE_PROFILES, petPersona, resolveBubble, conversationEnabled } from '../shared/bubble-settings';
 import { PhrasePlayback } from '../shared/phrases';
 import { applyBubbleStyle } from './bubble-style';
@@ -5,7 +6,7 @@ import type { AppState, DesktopApi, BubbleScenario, CompletionSource, AlertNotic
 import { getPetLayout } from '../shared/pet-layout';
 import { money } from './format';
 import { deepseekBubblePeriod } from '../shared/deepseek-time';
-import { geminiStatus, renderGeminiQuota } from './gemini-quota';
+import { geminiStatus, renderGeminiBubble } from './gemini-quota';
 import { localTime, quotaStatus, renderQuota } from './quota';
 import { pageCount, nextPage, pageIndicator, summaryText, usageStatus } from './bubble-pages';
 import { PersonaSoundPlayer } from './sounds';
@@ -47,10 +48,10 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const phrases = () => roundPhrases;
   beginRound();
   root.innerHTML = `<div class="pet-canvas"><section class="pet-bubble" aria-live="polite" hidden>
-    <div class="bubble-top"><span class="bubble-source" hidden></span><span class="bubble-label"></span><span class="gemini-plan-badge" hidden></span><span class="bubble-page" role="img" hidden></span><button class="bubble-close" type="button" aria-label="关闭气泡">×</button></div>
+    <div class="bubble-top"><span class="bubble-source" hidden></span><span class="bubble-label"></span><span class="bubble-page" role="img" hidden></span><button class="bubble-close" type="button" aria-label="关闭气泡">×</button></div>
     <div class="bubble-content"><div class="bubble-balances"><span>余额<strong class="pet-balance"></strong></span><span class="pet-spent-group">今日已观测<strong class="pet-spent"></strong></span><div class="pet-period"><div class="pet-period-status"></div><div class="pet-period-next"></div></div></div><div class="bubble-quota"></div><p class="bubble-message"></p></div>
     <div class="pet-status"></div>
-    <div class="bubble-footer"><button class="bubble-refresh" type="button">↻ 刷新</button><button class="bubble-update" type="button" hidden>查看更新</button><button class="bubble-more" type="button" aria-haspopup="dialog" aria-controls="pet-bubble-actions" aria-expanded="false"><span aria-hidden="true">⋯</span> 更多</button></div>
+    <div class="bubble-footer"><button class="bubble-refresh" type="button">↻ 刷新</button><button class="bubble-quick-switch" type="button" hidden>⇄ 切换</button><button class="bubble-update" type="button" hidden>查看更新</button><button class="bubble-more" type="button" aria-haspopup="dialog" aria-controls="pet-bubble-actions" aria-expanded="false"><span aria-hidden="true">⋯</span> 更多</button></div>
     <div class="bubble-retention-actions" hidden><button class="bubble-confirm" type="button">继续切换</button><button class="bubble-cancel" type="button">再陪一会儿</button></div>
     <div id="pet-bubble-actions" class="bubble-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="pet-bubble-actions-title" hidden>
       <div class="bubble-menu-panel">
@@ -66,6 +67,8 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const updateTheme = mountPetTheme(canvas);
   const bubble = query('.pet-bubble'), message = query('.bubble-message'), quota = query('.bubble-quota'), status = query('.pet-status');
   const refresh = query<HTMLButtonElement>('.bubble-refresh'), confirm = query<HTMLButtonElement>('.bubble-confirm');
+  const quickSwitch = query<HTMLButtonElement>('.bubble-quick-switch');
+  const pairedPet = () => quickSwitchTarget(state.settings.quickSwitchPair, state.activePet);
   const more = mountBubbleMore(bubble);
   let soundWarning = '';
   const sounds = new PersonaSoundPlayer(api, (_slot, text) => { soundWarning = text; status.textContent = text; status.title = text; });
@@ -84,8 +87,9 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   };
   const updateActionState = () => {
     const serviceStatus = state.activePet === 'gemini' ? state.geminiQuota.status : state.activePet === 'gpt' ? state.codex.status : state.status;
-    refresh.disabled = refreshing || serviceStatus === 'loading';
-    refresh.textContent = refresh.disabled ? '刷新中' : '↻ 刷新';
+    refresh.disabled = switching || refreshing || serviceStatus === 'loading';
+    refresh.textContent = refreshing || serviceStatus === 'loading' ? '刷新中' : '↻ 刷新';
+    quickSwitch.disabled = switching || refreshing;
     for (const button of [confirm, query<HTMLButtonElement>('.bubble-cancel'), query<HTMLButtonElement>('.bubble-appearance'),
       query<HTMLButtonElement>('.bubble-switch'), query<HTMLButtonElement>('.bubble-mode')]) button.disabled = switching;
   };
@@ -102,11 +106,6 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     source.textContent = source.hidden ? '' : NOTICE_SOURCES[completionSource];
     bubble.dataset.notice = source.hidden ? '' : noticeKind;
     query('.bubble-label').textContent = simple() && usage ? '剩余额度' : config.title;
-    const plan = query('.gemini-plan-badge');
-    const planName = usage && isGemini && !simple() ? state.geminiQuota.planName?.trim() ?? '' : '';
-    plan.hidden = !planName;
-    plan.textContent = planName;
-    plan.title = planName;
     query('.bubble-mode').textContent = simple() ? '完整模式' : '简洁模式';
     query('.bubble-mode').setAttribute('aria-label', simple() ? '切换到完整模式' : '切换到简洁模式');
     bubble.classList.toggle('simple-mode', simple());
@@ -134,7 +133,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     message.hidden = usage && (simple() || !config.message);
     message.textContent = [fixed, config.message].filter(Boolean).join('\n');
     message.classList.toggle('bubble-caption', usage);
-    if (usage && isGemini) renderGeminiQuota(quota, state.geminiQuota, simple());
+    if (usage && isGemini) renderGeminiBubble(quota, state.geminiQuota, simple());
     if (usage && isGpt) renderQuota(quota, state.codex, true, demo, simple());
     query('.pet-balance').textContent = money(state.balance?.total, state.balance?.currency);
     query('.pet-spent').textContent = money(state.ledger.today?.spent, state.ledger.today?.currency);
@@ -154,6 +153,12 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     query('.bubble-appearance').hidden = simple() || !usesQuota || updateNotice;
     query('.bubble-refresh').hidden = updateNotice; query('.bubble-switch').hidden = simple() || updateNotice;
     query('.bubble-update').hidden = !updateNotice;
+    const target = pairedPet();
+    quickSwitch.hidden = !target || updateNotice;
+    if (target) {
+      quickSwitch.title = `切换到 ${PET_LABELS[target]}`;
+      quickSwitch.setAttribute('aria-label', quickSwitch.title);
+    }
     updateActionState();
   };
   const show = () => { more.close(); visible = true; bubble.hidden = false; api.setBubbleVisible(true); render(); schedule(); };
@@ -234,10 +239,22 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     if (changedPet) flushNotices();
   };
   // Broadcasts may precede IPC resolution; an older response must not overwrite them.
-  const run = async (action: () => Promise<AppState>, kind: 'refresh' | 'switch' | 'appearance' | 'mode') => {
+  const run = async (action: () => Promise<AppState>, kind: 'refresh' | 'switch' | 'quick-switch' | 'appearance' | 'mode') => {
     const ticket = ++operation, started = revision;
     if (kind === 'refresh') refreshing = true; else switching = true; render();
-    try { const next = await action(); if (!disposed && ticket === operation && revision === started) update(next); if (!disposed && ticket === operation && !hidden && (kind === 'switch' || (kind === 'appearance' && !visible))) { retention = false; page = 0; if (!completionActive) notice = ''; show(); } }
+    try {
+      const next = await action();
+      if (disposed || ticket !== operation) return;
+      if (revision === started) update(next);
+      if (!hidden && (kind === 'quick-switch' || kind === 'switch' || (kind === 'appearance' && !visible))) {
+        if (kind === 'quick-switch') endCompletion();
+        retention = false;
+        page = 0;
+        if (!completionActive) notice = '';
+        show();
+        query('.bubble-content').scrollTop = 0;
+      }
+    }
     catch (error) { if (!disposed && ticket === operation) { status.textContent = error instanceof Error ? error.message : '操作失败，请重试。'; status.title = status.textContent; } }
     finally { if (!disposed && ticket === operation) { refreshing = false; switching = false; updateActionState(); flushNotices(); } }
   };
@@ -254,6 +271,10 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   bubble.addEventListener('click', event => { if (persistent() && !(event.target instanceof Element && event.target.closest('button, a, input, select, textarea, .bubble-menu-overlay'))) close(); });
   bubble.addEventListener('keydown', event => { if (persistent() && event.target === bubble && ['Enter', ' '].includes(event.key)) { event.preventDefault(); close(); } });
   refresh.addEventListener('click', () => { void run(() => state.activePet === 'gemini' ? api.refreshGeminiQuota() : state.activePet === 'gpt' ? api.refreshCodexQuota() : api.refreshBalance(), 'refresh'); });
+  quickSwitch.addEventListener('click', () => {
+    const target = pairedPet();
+    if (target) void run(() => api.selectPet(target), 'quick-switch');
+  });
   query('.bubble-switch').addEventListener('click', () => { more.close(false); retention = true; clearTimeout(timer); render(); query('.bubble-content').scrollTop = 0; confirm.focus({ preventScroll: true }); });
   confirm.addEventListener('click', () => { const target = state.activePet === 'gpt' ? 'gemini' : state.activePet === 'gemini' ? 'deepseek' : 'gpt'; void run(() => api.selectPet(target), 'switch'); });
   query('.bubble-cancel').addEventListener('click', () => { retention = false; render(); more.focusTrigger(); schedule(); flushNotices(); });

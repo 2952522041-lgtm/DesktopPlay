@@ -1,3 +1,4 @@
+import { PET_LABELS, QUICK_SWITCH_PAIRS } from '../shared/quick-switch';
 import { deepseekPeriod, localBalanceTime, zoneLabel } from '../shared/deepseek-time';
 import { mountBubbleEditor } from './bubble-editor';
 import './settings.css';
@@ -75,6 +76,8 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
         <form id="settings-form">
           <section id="appearance" class="section"><div class="section-heading"><h2>角色造型</h2><span class="section-note">切换角色与图片立即生效</span></div>
             <div class="panel"><div class="pet-selector" role="group" aria-label="切换内置桌宠"><button id="select-deepseek" type="button" class="pet-option" aria-pressed="false"><img src="./assets/whale.png" alt=""><span>DeepSeek 小鲸鱼<small>账户余额与消费</small></span></button><button id="select-gpt" type="button" class="pet-option" aria-pressed="false"><img src="./assets/gpt.png" alt=""><span>GPT 小伙伴<small>Codex 额度与重置时间</small></span></button><button id="select-gemini" type="button" class="pet-option" aria-pressed="false"><img src="${GEMINI_PETS.classic.url}" alt=""><span>Gemini</span></button></div>
+            <div class="setting-row"><label for="quick-switch-pair">快捷切换组合<small>这两只桌宠的气泡中会显示切换按钮。</small></label>
+              <select id="quick-switch-pair" name="quickSwitchPair" form="settings-form">${Object.entries(QUICK_SWITCH_PAIRS).map(([id, [first, second]]) => `<option value="${id}">${PET_LABELS[first]} ↔ ${PET_LABELS[second]}</option>`).join('')}</select></div>
             <div id="gemini-appearance-options" hidden><p class="hint">两种 Gemini 造型共用同一份额度、陪伴短句、音效与气泡设置。</p><div class="pet-selector" role="group" aria-label="Gemini 造型">${(['classic', 'sketch'] as const).map(id => `<button id="gemini-${id}" type="button" class="pet-option" aria-pressed="false"><img src="${GEMINI_PETS[id].url}" alt=""><span>${id === 'classic' ? '经典<small>星光紫经典造型</small>' : '手绘<small>彩铅手绘风造型</small>'}</span></button>`).join('')}</div></div>
             <div id="gpt-appearance-options"><p class="hint">GPT 造型切换不影响 Codex 额度，两种内置造型共用同一份额度。</p><div class="pet-selector" role="group" aria-label="GPT 造型"><button id="appearance-classic" type="button" class="pet-option" aria-pressed="false"><img src="${GPT_PET.url}" alt=""><span>原版 GPT<small>薄荷绿小伙伴</small></span></button><button id="appearance-dragon" type="button" class="pet-option" aria-pressed="false"><img src="${GPT_DRAGON_PET.url}" alt=""><span>GPT 白龙<small>淡紫色小伙伴</small></span></button><button id="appearance-custom" type="button" class="pet-option" aria-pressed="false"><span>自定义图片<small>保留已导入的造型</small></span></button></div></div>
             <div class="pet-preview-row"><div class="pet-preview"><img id="pet-preview-image" alt="当前桌宠角色"></div><div><h3 id="pet-name"></h3><p>点击桌宠查看余额或剩余额度，拖动它换个位置。<br>右键打开快捷菜单。</p><div class="button-row"><button id="choose-pet" type="button" class="secondary-button">换一张图片</button><button id="reset-pet" type="button" class="text-button">恢复当前角色</button></div></div></div>
@@ -286,6 +289,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     draftBase = settings;
     modeDirty = false;
     partners.fill(settings);
+    element<HTMLSelectElement>('quick-switch-pair').value = settings.quickSwitchPair;
     palette.fill(settings.theme);
     input('autoCheckUpdates').checked = settings.autoCheckUpdates;
     for (const name of ['soundEnabled', 'alwaysOnTop', 'snapToEdges', 'launchAtLogin'] as const) input(name).checked = settings[name];
@@ -302,7 +306,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
   };
   const ranges = () => { element('scale-output').textContent = `${Number(input('scale').value).toFixed(2)}×`; element('volume-output').textContent = `${Math.round(Number(input('volume').value) * 100)}%`; };
   const draftPages = {
-    appearance: ['petMode', 'petNicknames'],
+    appearance: ['petMode', 'quickSwitchPair', 'petNicknames'],
     behavior: ['scale', 'alwaysOnTop', 'snapToEdges', 'launchAtLogin'],
     reminders: ['lowBalanceThreshold', 'dailyBudget'],
     completion: ['codexCompletionEnabled', 'codexCompletionDirectory', 'codexHookEnabled', 'chatgptCompletionEnabled',
@@ -317,6 +321,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     ...draftBase,
     theme: palette.read(),
     petMode: element<HTMLSelectElement>('pet-mode').value as AppSettings['petMode'],
+    quickSwitchPair: element<HTMLSelectElement>('quick-switch-pair').value as AppSettings['quickSwitchPair'],
     petNicknames: partners.readNicknames(),
     scale: Number(input('scale').value),
     alwaysOnTop: input('alwaysOnTop').checked,
@@ -402,7 +407,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     element('gemini-appearance-options').hidden = state.activePet !== 'gemini';
     element('choose-pet').hidden = state.activePet === 'gemini';
     for (const id of ['classic', 'sketch'] as const) element('gemini-' + id).setAttribute('aria-pressed', String(state.geminiAppearance === id));
-    renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false, false);
+    renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false);
     const geminiPlan = element('gemini-plan');
     const geminiPlanName = state.geminiQuota.planName ?? '';
     geminiPlan.textContent = geminiPlanName;
@@ -613,6 +618,6 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
   else router.navigate('home');
   const stopSettingsPage = api.onSettingsPage(openVersion);
   const geminiTimer = setInterval(() => { if (!element('gemini').hidden && state.activePet !== 'gemini') void api.refreshGeminiQuota().catch(() => {}); }, 60000);
-  const countdown = setInterval(() => { renderQuota(element('codex-quotas'), state.codex, false, demo); element('codex-status').textContent = quotaStatus(state.codex, demo); renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false, false); }, 30000);
+  const countdown = setInterval(() => { renderQuota(element('codex-quotas'), state.codex, false, demo); element('codex-status').textContent = quotaStatus(state.codex, demo); renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false); }, 30000);
   return { update, dispose: () => { disposed = true; clearInterval(periodTimer); document.removeEventListener('visibilitychange', refreshTime); window.removeEventListener('focus', refreshTime); stopSettingsPage(); preview.dispose(); bubbleEditor.dispose(); reminderView.dispose(); palette.dispose(); clearInterval(geminiTimer); clearInterval(countdown); } };
 }

@@ -85,15 +85,40 @@ export function mainQuotaBucket(quota: CodexQuotaState) {
   return quota.buckets.find(bucket => bucket.id.toLowerCase() === 'codex') ?? quota.buckets[0];
 }
 
+function add(parent: HTMLElement, tag: string, className: string, text?: string) {
+  const node = document.createElement(tag); node.className = className;
+  if (text !== undefined) node.textContent = text;
+  parent.append(node); return node;
+}
+
+export function renderQuotaWindow(
+  windows: HTMLElement, label: string,
+  quotaWindow: { remainingPercent: number | null; resetsAt: string | null } | null,
+  compact: boolean, simple: boolean,
+) {
+  const row = add(windows, 'div', 'quota-window');
+  const title = add(row, 'div', 'quota-window-title');
+  add(title, 'span', '', label);
+  add(title, 'span', '', '剩余');
+  add(row, 'strong', 'quota-percentage', quotaWindow?.remainingPercent != null ? remainingLabel(quotaWindow.remainingPercent) : '未提供');
+  if (!compact && quotaWindow?.remainingPercent != null && Number.isFinite(quotaWindow.remainingPercent)) {
+    const bar = document.createElement('progress');
+    bar.max = 100;
+    bar.value = Math.max(0, Math.min(100, quotaWindow.remainingPercent));
+    bar.setAttribute('aria-label', `${label}剩余额度`);
+    row.append(bar);
+  }
+  if (quotaWindow && !simple) {
+    const countdown = add(row, 'p', 'quota-countdown', resetCountdown(quotaWindow.resetsAt));
+    if (quotaWindow.resetsAt) countdown.title = localTime(quotaWindow.resetsAt);
+    if (!compact) add(row, 'p', 'quota-reset', `重置于 ${localTime(quotaWindow.resetsAt)} · 本地时间`);
+  }
+}
+
 export function renderQuota(root: HTMLElement, quota: CodexQuotaState, compact: boolean, demo: boolean, simple = false): void {
   root.replaceChildren();
   root.classList.toggle('quota-compact', compact);
   root.classList.toggle('quota-stale', quotaIsStale(quota));
-  const add = (parent: HTMLElement, tag: string, className: string, text?: string) => {
-    const node = document.createElement(tag); node.className = className;
-    if (text !== undefined) node.textContent = text;
-    parent.append(node); return node;
-  };
   if (!simple) add(root, 'span', 'quota-plan-badge', planLabel(quota.planType));
   if (!quota.buckets.length) {
     add(root, 'p', 'quota-empty', quota.status === 'loading' ? '正在读取额度与重置时间…' : '额度未知 · 请先登录本机 Codex。');
@@ -108,23 +133,7 @@ export function renderQuota(root: HTMLElement, quota: CodexQuotaState, compact: 
       if (bucket === main && slot.label !== '每周' && slot.label !== '5H' && !extrasStarted) {
         windows = add(card, 'div', 'quota-windows quota-extra-windows'); extrasStarted = true;
       }
-      const quotaWindow = slot.window;
-      const row = add(windows, 'div', 'quota-window');
-      const title = add(row, 'div', 'quota-window-title');
-      add(title, 'span', '', slot.label);
-      add(title, 'span', '', '剩余');
-      add(row, 'strong', 'quota-percentage', quotaWindow ? remainingLabel(quotaWindow.remainingPercent) : '未提供');
-      if (!compact && quotaWindow && Number.isFinite(quotaWindow.remainingPercent)) {
-        const bar = document.createElement('progress');
-        bar.max = 100;
-        bar.value = Math.max(0, Math.min(100, quotaWindow.remainingPercent));
-        bar.setAttribute('aria-label', `${slot.label}剩余额度`);
-        row.append(bar);
-      }
-      if (quotaWindow && !simple) {
-        add(row, 'p', 'quota-countdown', resetCountdown(quotaWindow.resetsAt));
-        if (!compact) add(row, 'p', 'quota-reset', `重置于 ${localTime(quotaWindow.resetsAt)} · 本地时间`);
-      }
+      renderQuotaWindow(windows, slot.label, slot.window, compact, simple);
     }
     if (!bucket.primary && !bucket.secondary) add(card, 'p', 'quota-empty', '未提供额度窗口');
     if (!compact && (bucket.unlimitedCredits || bucket.creditsRemaining !== null)) add(card, 'p', 'quota-credits', bucket.unlimitedCredits ? '附加额度：不限' : `附加余额：${bucket.creditsRemaining}`);
