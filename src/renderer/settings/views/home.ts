@@ -102,7 +102,7 @@ function homeCodex(state: AppState, now: number) {
 function homeGemini(state: AppState) {
   const quotas = document.createElement('div');
   quotas.className = 'home-gemini-quotas';
-  renderGeminiQuota(quotas, state.geminiQuota, true, false);
+  renderGeminiQuota(quotas, state.geminiQuota, true);
   return [text('span', 'home-plan', state.geminiQuota.planName ?? '套餐未提供'), quotas];
 }
 

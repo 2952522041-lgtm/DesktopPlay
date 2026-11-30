@@ -46,7 +46,6 @@
 
 .pet-bubble .bubble-page { flex: 0 0 auto; white-space: nowrap; }
 .pet-bubble .bubble-source,
-.pet-bubble .gemini-plan-badge,
 .pet-bubble .pet-period-status {
   width: fit-content;
   max-width: 100%;
@@ -59,7 +58,7 @@
   line-height: 1.25;
 }
 .pet-bubble .bubble-source { flex: 0 0 auto; white-space: nowrap; }
-.pet-bubble .gemini-plan-badge { max-width: 65px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-bubble .quota-plan-badge { max-width: 65px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pet-bubble .pet-period-next { margin-top: 2px; font-size: 9px; }
 .pet-bubble .bubble-footer button { padding-inline: 8px; }
 

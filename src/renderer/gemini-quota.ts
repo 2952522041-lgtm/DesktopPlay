@@ -1,6 +1,6 @@
 import { GEMINI_WINDOWS } from '../shared/gemini';
 import type { GeminiQuotaState } from '../shared/types';
-import { localTime, remainingLabel, resetCountdown } from './quota';
+import { localTime, remainingLabel, renderQuotaWindow, resetCountdown } from './quota';
 
 export function geminiStatus(state: GeminiQuotaState, demo: boolean) {
   const updated = state.updatedAt ? '上次更新 ' + localTime(state.updatedAt) : '';
@@ -16,7 +16,32 @@ export function geminiStatusChip(state: GeminiQuotaState, demo: boolean): { text
   return { text: '尚未读取', status: 'idle' };
 }
 
-export function renderGeminiQuota(root: HTMLElement, state: GeminiQuotaState, simple = false, compact = true) {
+export function renderGeminiBubble(root: HTMLElement, state: GeminiQuotaState, simple: boolean) {
+  root.replaceChildren();
+  root.classList.add('quota-compact');
+  root.classList.remove('quota-stale');
+  const plan = state.planName?.trim();
+  if (!simple && plan) {
+    const badge = document.createElement('span');
+    badge.className = 'quota-plan-badge';
+    badge.textContent = badge.title = plan;
+    root.append(badge);
+  }
+  const card = document.createElement('article');
+  card.className = 'quota-bucket';
+  const heading = document.createElement('h3');
+  heading.className = 'quota-bucket-name';
+  heading.textContent = 'Gemini';
+  const windows = document.createElement('div');
+  windows.className = 'quota-windows';
+  renderQuotaWindow(windows, '每周', state.windows['gemini-weekly'] ?? null, true, simple);
+  renderQuotaWindow(windows, '5H', state.windows['gemini-5h'] ?? null, true, simple);
+  if (!simple) card.append(heading);
+  card.append(windows);
+  root.append(card);
+}
+
+export function renderGeminiQuota(root: HTMLElement, state: GeminiQuotaState, simple = false) {
   root.replaceChildren();
   for (const [id, label] of GEMINI_WINDOWS) {
     const value = state.windows[id], row = document.createElement('div');
@@ -28,7 +53,7 @@ export function renderGeminiQuota(root: HTMLElement, state: GeminiQuotaState, si
     title.textContent = label;
     percent.textContent = remaining !== null ? remainingLabel(remaining) : '未提供';
     row.append(title, percent);
-    if (!compact && remaining !== null) {
+    if (remaining !== null) {
       const bar = document.createElement('progress');
       bar.max = 100;
       bar.value = remaining;
@@ -38,14 +63,11 @@ export function renderGeminiQuota(root: HTMLElement, state: GeminiQuotaState, si
     if (!simple) {
       if (value) {
         const reset = document.createElement('small');
-        const expired = value.resetsAt ? Date.parse(value.resetsAt) <= Date.now() : false;
         reset.textContent = value.resetsAt
-          ? compact
-            ? '重置 ' + localTime(value.resetsAt) + (expired ? ' · 待刷新' : '')
-            : `${resetCountdown(value.resetsAt)} · 重置 ${localTime(value.resetsAt)}`
+          ? `${resetCountdown(value.resetsAt)} · 重置 ${localTime(value.resetsAt)}`
           : '重置时间未提供';
         row.append(reset);
-      } else if (!compact) {
+      } else {
         const reset = document.createElement('small');
         reset.textContent = state.status === 'loading' ? '正在读取额度与重置时间…' : '尚未获取该窗口的额度数据';
         row.append(reset);

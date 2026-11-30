@@ -5,7 +5,7 @@ import type { AppState, DesktopApi, BubbleScenario, CompletionSource, AlertNotic
 import { getPetLayout } from '../shared/pet-layout';
 import { money } from './format';
 import { deepseekBubblePeriod } from '../shared/deepseek-time';
-import { geminiStatus, renderGeminiQuota } from './gemini-quota';
+import { geminiStatus, renderGeminiBubble } from './gemini-quota';
 import { localTime, quotaStatus, renderQuota } from './quota';
 import { pageCount, nextPage, pageIndicator, summaryText, usageStatus } from './bubble-pages';
 import { PersonaSoundPlayer } from './sounds';
@@ -47,7 +47,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const phrases = () => roundPhrases;
   beginRound();
   root.innerHTML = `<div class="pet-canvas"><section class="pet-bubble" aria-live="polite" hidden>
-    <div class="bubble-top"><span class="bubble-source" hidden></span><span class="bubble-label"></span><span class="gemini-plan-badge" hidden></span><span class="bubble-page" role="img" hidden></span><button class="bubble-close" type="button" aria-label="关闭气泡">×</button></div>
+    <div class="bubble-top"><span class="bubble-source" hidden></span><span class="bubble-label"></span><span class="bubble-page" role="img" hidden></span><button class="bubble-close" type="button" aria-label="关闭气泡">×</button></div>
     <div class="bubble-content"><div class="bubble-balances"><span>余额<strong class="pet-balance"></strong></span><span class="pet-spent-group">今日已观测<strong class="pet-spent"></strong></span><div class="pet-period"><div class="pet-period-status"></div><div class="pet-period-next"></div></div></div><div class="bubble-quota"></div><p class="bubble-message"></p></div>
     <div class="pet-status"></div>
     <div class="bubble-footer"><button class="bubble-refresh" type="button">↻ 刷新</button><button class="bubble-update" type="button" hidden>查看更新</button><button class="bubble-more" type="button" aria-haspopup="dialog" aria-controls="pet-bubble-actions" aria-expanded="false"><span aria-hidden="true">⋯</span> 更多</button></div>
@@ -102,11 +102,6 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     source.textContent = source.hidden ? '' : NOTICE_SOURCES[completionSource];
     bubble.dataset.notice = source.hidden ? '' : noticeKind;
     query('.bubble-label').textContent = simple() && usage ? '剩余额度' : config.title;
-    const plan = query('.gemini-plan-badge');
-    const planName = usage && isGemini && !simple() ? state.geminiQuota.planName?.trim() ?? '' : '';
-    plan.hidden = !planName;
-    plan.textContent = planName;
-    plan.title = planName;
     query('.bubble-mode').textContent = simple() ? '完整模式' : '简洁模式';
     query('.bubble-mode').setAttribute('aria-label', simple() ? '切换到完整模式' : '切换到简洁模式');
     bubble.classList.toggle('simple-mode', simple());
@@ -134,7 +129,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     message.hidden = usage && (simple() || !config.message);
     message.textContent = [fixed, config.message].filter(Boolean).join('\n');
     message.classList.toggle('bubble-caption', usage);
-    if (usage && isGemini) renderGeminiQuota(quota, state.geminiQuota, simple());
+    if (usage && isGemini) renderGeminiBubble(quota, state.geminiQuota, simple());
     if (usage && isGpt) renderQuota(quota, state.codex, true, demo, simple());
     query('.pet-balance').textContent = money(state.balance?.total, state.balance?.currency);
     query('.pet-spent').textContent = money(state.ledger.today?.spent, state.ledger.today?.currency);

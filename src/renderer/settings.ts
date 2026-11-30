@@ -402,7 +402,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     element('gemini-appearance-options').hidden = state.activePet !== 'gemini';
     element('choose-pet').hidden = state.activePet === 'gemini';
     for (const id of ['classic', 'sketch'] as const) element('gemini-' + id).setAttribute('aria-pressed', String(state.geminiAppearance === id));
-    renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false, false);
+    renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false);
     const geminiPlan = element('gemini-plan');
     const geminiPlanName = state.geminiQuota.planName ?? '';
     geminiPlan.textContent = geminiPlanName;
@@ -613,6 +613,6 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
   else router.navigate('home');
   const stopSettingsPage = api.onSettingsPage(openVersion);
   const geminiTimer = setInterval(() => { if (!element('gemini').hidden && state.activePet !== 'gemini') void api.refreshGeminiQuota().catch(() => {}); }, 60000);
-  const countdown = setInterval(() => { renderQuota(element('codex-quotas'), state.codex, false, demo); element('codex-status').textContent = quotaStatus(state.codex, demo); renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false, false); }, 30000);
+  const countdown = setInterval(() => { renderQuota(element('codex-quotas'), state.codex, false, demo); element('codex-status').textContent = quotaStatus(state.codex, demo); renderGeminiQuota(element('gemini-quotas'), state.geminiQuota, false); }, 30000);
   return { update, dispose: () => { disposed = true; clearInterval(periodTimer); document.removeEventListener('visibilitychange', refreshTime); window.removeEventListener('focus', refreshTime); stopSettingsPage(); preview.dispose(); bubbleEditor.dispose(); reminderView.dispose(); palette.dispose(); clearInterval(geminiTimer); clearInterval(countdown); } };
 }
