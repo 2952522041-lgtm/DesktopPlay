@@ -1,6 +1,7 @@
 {
-  "baseVersion": "2.2.0",
+  "baseVersion": "2.2.1",
   "changeTypes": [
-    "patch"
+    "patch",
+    "minor"
   ]
 }
