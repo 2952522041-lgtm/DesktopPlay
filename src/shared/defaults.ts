@@ -20,6 +20,7 @@ export const DEFAULT_PHRASES_BY_PERSONA: Record<PetPersona, string[]> = {
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: structuredClone(DEFAULT_THEME),
   petMode: 'full',
+  quickSwitchPair: 'gpt-gemini',
   petNicknames: { ...EMPTY_PET_NICKNAMES },
   autoCheckUpdates: true,
   alwaysOnTop: true,

@@ -1,3 +1,4 @@
+import { isQuickSwitchPair } from '../../shared/quick-switch';
 import { dateInZone, systemTimeZone } from '../../shared/deepseek-time';
 import { COMPLETION_SOURCES, PERSONAS, validateBubbleProfiles } from '../../shared/bubble-settings';
 import { phraseDisplays, validatePhraseDisplays } from '../../shared/phrases';
@@ -36,6 +37,8 @@ function settings(patch: unknown, base = DEFAULT_SETTINGS): AppSettings {
     if (!Object.hasOwn(DEFAULT_SETTINGS, key)) throw new Error('包含未知设置');
     if (['autoCheckUpdates', 'alwaysOnTop', 'launchAtLogin', 'snapToEdges', 'soundEnabled', 'codexHookEnabled', 'geminiHookEnabled'].includes(key)) {
       if (typeof value !== 'boolean') throw new Error('开关设置无效');
+    } else if (key === 'quickSwitchPair') {
+      if (!isQuickSwitchPair(value)) throw new Error('快捷切换组合无效');
     } else if (key === 'petMode') {
       if (value !== 'simple' && value !== 'full') throw new Error('桌宠模式无效');
     } else if (key === 'petNicknames') {

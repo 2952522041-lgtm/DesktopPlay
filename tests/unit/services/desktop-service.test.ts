@@ -329,6 +329,19 @@ describe('DesktopService persistence transactions', () => {
 
 
 describe('T019 modes and local ledger segments', () => {
+  it('defaults a missing quick switch pair and rejects unsupported pairs', async () => {
+    const { service, dataDir } = await fixture();
+    await service.updateSettings({ quickSwitchPair: 'deepseek-gpt' });
+    await expect(service.updateSettings({ quickSwitchPair: 'gpt-gpt' as 'gpt-gemini' })).rejects.toThrow('组合');
+    expect(service.getState().settings.quickSwitchPair).toBe('deepseek-gpt');
+    service.dispose();
+    const file = path.join(dataDir, 'desktopplay.json');
+    const legacy = JSON.parse(await fs.readFile(file, 'utf8'));
+    delete legacy.settings.quickSwitchPair;
+    await fs.writeFile(file, JSON.stringify(legacy));
+    expect((await fixture([], { dataDir })).service.getState().settings.quickSwitchPair).toBe('gpt-gemini');
+  });
+
   it('defaults legacy settings to full, rejects invalid modes and persists simple without changing profiles', async () => {
     const { service, dataDir } = await fixture();
     const profiles = service.getState().settings.bubbleProfilesByPersona;

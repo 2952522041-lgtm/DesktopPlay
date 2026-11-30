@@ -1,3 +1,4 @@
+import { isQuickSwitchPair } from '../shared/quick-switch';
 import { demoGeminiQuota } from '../shared/gemini';
 import { GEMINI_PETS } from '../shared/defaults';
 import { dateInZone, systemTimeZone } from '../shared/deepseek-time';
@@ -32,6 +33,8 @@ export function createDemoApi(): DesktopApi {
     status: 'ready', error: null, warning: null, alert: null, pet: { ...(activePet === 'gemini' ? GEMINI_PETS[geminiAppearance] : activePet === 'gpt' && gptAppearance === 'dragon' ? GPT_DRAGON_PET : BUILTIN_PETS[activePet]) }, activePet, gptAppearance, hasCustomGpt: false, flipped: false, verticalFlipped: false, bubblePlacement: 'above',
     codex: { resetCredits: { availableCount: 2, credits: [{ id: 'demo-reset', status: 'available', expiresAt: new Date(Date.now() + 604800000).toISOString() }] }, planType: 'pro', status: 'ready', source: 'codex-app-server', available: true, updatedAt: new Date().toISOString(), error: null, buckets: [{ id: 'demo', name: 'Codex · 演示数据', planType: 'pro', primary: { usedPercent: 24, remainingPercent: 76, windowMinutes: 300, resetsAt: new Date(Date.now() + 10800000).toISOString() }, secondary: { usedPercent: 42, remainingPercent: 58, windowMinutes: 10080, resetsAt: new Date(Date.now() + 345600000).toISOString() }, creditsRemaining: null, unlimitedCredits: false }] },
   };
+  const savedPair = localStorage.getItem('desktopplay-demo-quick-switch');
+  if (isQuickSwitchPair(savedPair)) state.settings.quickSwitchPair = savedPair;
   const listeners = new Set<(state: AppState) => void>();
   const emit = () => { listeners.forEach(listener => listener(state)); return Promise.resolve(state); };
   return {
@@ -51,6 +54,10 @@ export function createDemoApi(): DesktopApi {
       const settings = { ...state.settings, ...patch };
       if (Object.hasOwn(patch, 'petNicknames')) settings.petNicknames = normalizePetNicknames(patch.petNicknames);
       if (Object.hasOwn(patch, 'theme')) settings.theme = normalizeTheme(patch.theme);
+      if (Object.hasOwn(patch, 'quickSwitchPair')) {
+        if (!isQuickSwitchPair(patch.quickSwitchPair)) throw new Error('快捷切换组合无效');
+        localStorage.setItem('desktopplay-demo-quick-switch', patch.quickSwitchPair);
+      }
       state = { ...state, settings };
       return emit();
     },

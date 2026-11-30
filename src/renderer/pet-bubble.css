@@ -61,6 +61,7 @@
 .pet-bubble .quota-plan-badge { max-width: 65px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pet-bubble .pet-period-next { margin-top: 2px; font-size: 9px; }
 .pet-bubble .bubble-footer button { padding-inline: 8px; }
+.pet-bubble .bubble-footer:has(.bubble-quick-switch:not([hidden])) button { min-width: 52px; }
 
 .pet-bubble .bubble-menu-overlay {
   position: absolute;

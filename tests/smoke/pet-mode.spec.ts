@@ -12,6 +12,49 @@ async function launch(profile?: string) {
   return { profile, app: await electron.launch({ executablePath: electronPath as unknown as string, args: electronArgs, env }) };
 }
 
+test('quick switch follows the saved pair and restores each appearance', async ({}, info) => {
+  const profile = info.outputPath('profile');
+  let { app } = await launch(profile);
+  try {
+    let pet = await app.firstWindow();
+    const openBubble = () => pet.locator('.pet-character').dispatchEvent('click');
+    const toggle = (target: string) => pet.getByRole('button', { name: `切换到 ${target}`, exact: true });
+    await openBubble();
+    await expect(pet.locator('.bubble-refresh')).toBeVisible();
+    await expect(pet.locator('.bubble-quick-switch')).toBeHidden();
+    await pet.evaluate(() => window.desktopPlay.openSettings());
+    const settings = app.windows().find(w => w !== pet) ?? await app.waitForEvent('window');
+    await settingsPage(settings, 'appearance');
+    const pair = settings.getByLabel('快捷切换组合', { exact: false });
+    await expect(pair).toHaveValue('gpt-gemini');
+    await settings.locator('#select-gpt').click();
+    await settings.locator('#appearance-dragon').click();
+    await openBubble();
+    await toggle('Gemini').click();
+    await expect(pet.locator('.pet-canvas')).toHaveClass(/gemini-theme/);
+    await expect(pet.locator('.pet-bubble')).toHaveAttribute('data-scenario', 'usage');
+    await toggle('GPT').click();
+    await expect(pet.locator('.pet-image')).toHaveAttribute('src', /gpt-dragon/);
+    await pair.selectOption('deepseek-gemini');
+    await settings.locator('#discard-settings').click();
+    await expect(pair).toHaveValue('gpt-gemini');
+    await pair.selectOption('deepseek-gpt');
+    await settings.locator('#save-settings').click();
+    await expect(settings.locator('.save-bar')).toHaveAttribute('data-dirty', 'false');
+    await expect(pet.locator('.pet-image')).toHaveAttribute('src', /gpt-dragon/);
+    await settings.screenshot({ path: info.outputPath('quick-switch-settings.png') });
+    await app.close();
+    ({ app } = await launch(profile));
+    pet = await app.firstWindow();
+    await pet.evaluate(() => window.desktopPlay.updateSettings({ petMode: 'simple' }));
+    await openBubble();
+    await toggle('DeepSeek').click();
+    await expect(pet.locator('.pet-balance')).toBeVisible();
+    await expect(toggle('GPT')).toBeVisible();
+    await pet.screenshot({ path: info.outputPath('quick-switch-simple.png'), omitBackground: true });
+  } finally { await app.close(); }
+});
+
 test('global mode switches cleanly, persists across restart, controls whale period and suppresses extra notices in simple mode', async ({}, info) => {
   const fixture = await launch(); let app = fixture.app;
   try {

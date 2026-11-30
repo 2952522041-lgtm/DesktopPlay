@@ -1,3 +1,5 @@
+import type { QuickSwitchPair } from './quick-switch';
+
 export type PetPersona = 'whale' | 'gpt' | 'dragon' | 'gemini';
 export type ThemePresetId = 'sage' | 'mint' | 'sea' | 'starlight' | 'sakura' | 'apricot' | 'ink' | 'persona';
 export type ThemeTexture = 'none' | 'dots' | 'grid' | 'stars';
@@ -41,6 +43,7 @@ export interface UninstallInfo {
 export interface AppSettings {
   theme: ThemeSettings;
   petMode: 'simple' | 'full';
+  quickSwitchPair: QuickSwitchPair;
   petNicknames: Record<PetPersona, string>;
   autoCheckUpdates: boolean;
   alwaysOnTop: boolean;
