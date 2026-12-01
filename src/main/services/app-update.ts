@@ -154,7 +154,8 @@ export class AppUpdateService {
           }
           this.set({ transferred, total, progress: total > 0 ? Math.min(100, transferred / total * 100) : 0, bytesPerSecond, estimatedRemainingSeconds });
         }, controller.signal);
-        if (!this.disposed && !controller.signal.aborted) this.set({ status: 'ready', progress: 100, bytesPerSecond: null, estimatedRemainingSeconds: null });
+        controller.signal.throwIfAborted();
+        if (!this.disposed) this.set({ status: 'ready', progress: 100, bytesPerSecond: null, estimatedRemainingSeconds: null });
       } catch (error) { if (!this.disposed) this.set(controller.signal.aborted ? { status: 'available', error: null, progress: 0, transferred: 0, total: 0, bytesPerSecond: null, estimatedRemainingSeconds: null } : { status: 'error', bytesPerSecond: null, estimatedRemainingSeconds: null, error: updateError(error) }); }
       return this.getState();
     })().finally(() => { if (this.downloading === job) this.downloading = null; if (this.controller === controller) this.controller = null; });
