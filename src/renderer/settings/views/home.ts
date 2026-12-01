@@ -6,7 +6,7 @@ import type { AppState, BuiltinPetId, CompletionSource } from '../../../shared/t
 import { money } from '../../format';
 import { renderGeminiQuota } from '../../gemini-quota';
 import { localTime, mainQuotaBucket, planLabel, quotaSlots, resetCountdown, resetCreditsView } from '../../quota';
-import { card, personaPicker, ring, sparkBars, statusChip } from '../../ui/components';
+import { card, personaPicker, ring, setImageSource, sparkBars, statusChip } from '../../ui/components';
 import type { SettingsPage } from '../router';
 import './home.css';
 
@@ -266,7 +266,7 @@ export function mountHome(root: HTMLElement, actions: HomeActions, demo: boolean
       mode.textContent = simple ? '切换为完整模式' : '切换为简洁模式';
       find('#home-pet-mode').textContent = simple ? '简洁模式' : '完整模式';
       find('#home-pet-name').textContent = petNickname(state);
-      find<HTMLImageElement>('.home-stage img').src = state.pet.url;
+      setImageSource(find<HTMLImageElement>('.home-stage img'), state.pet.url);
       for (const option of roleOptions) option.setAttribute('aria-pressed', String(option.dataset.value === state.activePet));
     },
   };

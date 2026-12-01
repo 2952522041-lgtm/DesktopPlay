@@ -1,4 +1,4 @@
-export function mountBubbleMore(bubble: HTMLElement) {
+export function mountBubbleMore(bubble: HTMLElement, onVisibilityChange: () => void) {
   const trigger = bubble.querySelector<HTMLButtonElement>('.bubble-more')!;
   const overlay = bubble.querySelector<HTMLElement>('.bubble-menu-overlay')!;
   const surfaces = [...bubble.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child !== overlay);
@@ -10,6 +10,7 @@ export function mountBubbleMore(bubble: HTMLElement) {
     for (const surface of surfaces) surface.inert = false;
     trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger.focus({ preventScroll: true });
+    onVisibilityChange();
   }
 
   trigger.addEventListener('click', () => {
@@ -17,6 +18,7 @@ export function mountBubbleMore(bubble: HTMLElement) {
     for (const surface of surfaces) surface.inert = true;
     trigger.setAttribute('aria-expanded', 'true');
     items()[0]?.focus({ preventScroll: true });
+    onVisibilityChange();
   });
   overlay.querySelector('.bubble-menu-close')!.addEventListener('click', () => close());
   overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
@@ -33,5 +35,9 @@ export function mountBubbleMore(bubble: HTMLElement) {
       }
     }
   });
-  return { close, focusTrigger: () => trigger.focus({ preventScroll: true }) };
+  return {
+    get isOpen() { return !overlay.hidden; },
+    close,
+    focusTrigger: () => trigger.focus({ preventScroll: true }),
+  };
 }

@@ -1,5 +1,4 @@
-import { NsisUpdater } from 'electron-updater';
-import type { UpdateCheckResult } from 'electron-updater';
+import { CancellationToken, NsisUpdater, type UpdateCheckResult } from 'electron-updater';
 import { fileDigest, plainPath, updateFailure } from './update-files';
 import { stableVersion, type PreparedUpdate, type UpdateBackend, type UpdateCandidate, type UpdateProgress } from './app-update';
 
@@ -24,7 +23,9 @@ export class InstalledUpdateBackend implements UpdateBackend {
   }
   async download(progress: (p: UpdateProgress) => void, signal: AbortSignal): Promise<void> {
     if (!this.result) throw updateFailure('UPDATE_ASSETS');
-    signal.throwIfAborted(); const cancel = () => this.result?.cancellationToken?.cancel();
+    signal.throwIfAborted();
+    const token = new CancellationToken();
+    const cancel = () => token.cancel();
     const onProgress = (p: { transferred: number; total: number; bytesPerSecond?: number }) => progress({
       transferred: p.transferred,
       total: p.total,
@@ -32,7 +33,8 @@ export class InstalledUpdateBackend implements UpdateBackend {
     });
     signal.addEventListener('abort', cancel, { once: true }); this.updater.on('download-progress', onProgress);
     try {
-      const files = await this.updater.downloadUpdate(this.result.cancellationToken); signal.throwIfAborted();
+      const files = await this.updater.downloadUpdate(token);
+      signal.throwIfAborted();
       this.file = files.find(f => f.toLowerCase().endsWith('.exe')) ?? null;
       await this.verify();
     } finally { signal.removeEventListener('abort', cancel); this.updater.removeListener('download-progress', onProgress); }

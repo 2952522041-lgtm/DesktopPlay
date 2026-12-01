@@ -5,6 +5,13 @@ import type { BuiltinPetId, GeminiAppearance, GptAppearance, PetAsset } from '..
 import { BUILTIN_PETS, GEMINI_PETS, GPT_DRAGON_PET } from '../shared/defaults';
 
 const MAX_BYTES = 10 * 1024 * 1024;
+export const PET_IMAGE_SCHEME = 'desktopplay-pet';
+interface CustomImage {
+  pet: PetAsset;
+  bytes: Uint8Array<ArrayBuffer>;
+  mime: string;
+}
+
 export function inspectImage(bytes: Buffer): { mime: string; width: number; height: number } {
   let mime = '', width = 0, height = 0;
   if (bytes.length < 16 || bytes.length > MAX_BYTES) throw new Error('图片需小于 10 MB。');
@@ -36,7 +43,7 @@ export class PetAssets {
   private selected: BuiltinPetId = 'deepseek';
   private geminiAppearance: GeminiAppearance = 'classic';
   private gptAppearance: GptAppearance = 'classic';
-  private pets: Record<BuiltinPetId, PetAsset> = structuredClone(BUILTIN_PETS);
+  private customImages = new Map<BuiltinPetId, CustomImage>();
   private mutations: Promise<void> = Promise.resolve();
   constructor(private dataDir: string) {}
   private filename(id: BuiltinPetId): string { return path.join(this.dataDir, id === 'deepseek' ? 'pet.json' : 'gpt-pet.json'); }
@@ -50,14 +57,13 @@ export class PetAssets {
     } catch { /* Existing installations keep their original character. */ }
     await Promise.all((['deepseek', 'gpt'] as const).map(async id => {
       try {
-      const raw = await readFile(this.filename(id), 'utf8');
-      if (raw.length > MAX_BYTES * 1.5) return;
-      const stored = JSON.parse(raw) as { name?: unknown; data?: unknown };
-      if (typeof stored.name !== 'string' || typeof stored.data !== 'string') return;
-      const bytes = Buffer.from(stored.data, 'base64');
-      const image = inspectImage(bytes);
-      this.pets[id] = { name: stored.name.slice(0, 100), url: `data:${image.mime};base64,${stored.data}`, isCustom: true };
-    } catch { /* A missing or damaged user asset falls back to the packaged pet. */ }
+        const raw = await readFile(this.filename(id), 'utf8');
+        if (raw.length > MAX_BYTES * 1.5) return;
+        const stored = JSON.parse(raw) as { name?: unknown; data?: unknown };
+        if (typeof stored.name !== 'string' || typeof stored.data !== 'string') return;
+        const bytes = Buffer.from(stored.data, 'base64');
+        this.rememberImage(id, stored.name.slice(0, 100), bytes, inspectImage(bytes).mime);
+      } catch { /* A missing or damaged user asset falls back to the packaged pet. */ }
     }));
     this.gptAppearance = appearance === 'dragon' ? 'dragon' :
       (appearance === 'custom' || appearance === undefined) && this.hasCustomGpt() ? 'custom' : 'classic';
@@ -68,12 +74,35 @@ export class PetAssets {
       if (this.gptAppearance === 'dragon') return { ...GPT_DRAGON_PET };
       if (this.gptAppearance === 'classic') return { ...BUILTIN_PETS.gpt };
     }
-    return { ...this.pets[this.selected] };
+    return { ...(this.customImages.get(this.selected)?.pet ?? BUILTIN_PETS[this.selected]) };
+  }
+  private rememberImage(id: BuiltinPetId, name: string, bytes: Uint8Array<ArrayBuffer>, mime: string): void {
+    const url = `${PET_IMAGE_SCHEME}://image/${randomUUID()}`;
+    this.customImages.set(id, { pet: { name, url, isCustom: true }, bytes, mime });
+  }
+  imageResponse(request: Request & { initiatorOrigin?: string }, rendererOrigin: string): Response {
+    if (request.method !== 'GET') return new Response(null, { status: 405 });
+    const origin = request.initiatorOrigin;
+    if (origin !== rendererOrigin && !(rendererOrigin === 'file://' && origin === 'null')) {
+      return new Response(null, { status: 403 });
+    }
+    for (const image of this.customImages.values()) {
+      if (request.url === image.pet.url) {
+        const allowOrigin = rendererOrigin === 'file://' && request.headers.get('Origin') === 'null' ? 'null' : rendererOrigin;
+        return new Response(image.bytes, { headers: {
+          'Content-Type': image.mime,
+          'Access-Control-Allow-Origin': allowOrigin,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        } });
+      }
+    }
+    return new Response(null, { status: 404 });
   }
   getSelected(): BuiltinPetId { return this.selected; }
   getGeminiAppearance(): GeminiAppearance { return this.geminiAppearance; }
   getGptAppearance(): GptAppearance { return this.gptAppearance; }
-  hasCustomGpt(): boolean { return this.pets.gpt.isCustom; }
+  hasCustomGpt(): boolean { return this.customImages.has('gpt'); }
   async drain(): Promise<void> { await this.mutations.catch(() => {}); }
   private mutate(operation: () => Promise<void>): Promise<void> {
     const next = this.mutations.catch(() => {}).then(operation); this.mutations = next; return next;
@@ -114,7 +143,7 @@ export class PetAssets {
         await this.saveSelection(this.selected, 'custom');
         this.gptAppearance = 'custom';
       }
-      this.pets[id] = { name, url: `data:${image.mime};base64,${data}`, isCustom: true };
+      this.rememberImage(id, name, bytes, image.mime);
     });
   }
   reset(): Promise<void> {
@@ -126,7 +155,7 @@ export class PetAssets {
         await this.saveSelection(this.selected, 'classic');
         this.gptAppearance = 'classic';
       }
-      this.pets[id] = { ...BUILTIN_PETS[id] };
+      this.customImages.delete(id);
     });
   }
 }

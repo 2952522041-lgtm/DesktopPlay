@@ -123,7 +123,11 @@ test('packaged renderer, secure bridge and persistent desktop settings', async (
     await settingsPage(settings, 'appearance');
     await settings.locator('#choose-pet').click();
     await expect.poll(async () => (await settings.evaluate(() => window.desktopPlay.getState())).pet.isCustom).toBe(true);
-    expect(await settings.locator('#pet-preview-image').evaluate((img: HTMLImageElement) => img.src.startsWith('data:image/png;base64,'))).toBe(true);
+    const customUrl = await settings.evaluate(async () => (await window.desktopPlay.getState()).pet.url);
+    expect(customUrl).toMatch(/^desktopplay-pet:\/\/image\/[a-f0-9-]{36}$/);
+    await expect(settings.locator('#pet-preview-image')).toHaveAttribute('src', customUrl);
+    await expect(pet.locator('.pet-image')).toHaveAttribute('src', customUrl);
+    await pet.locator('.pet-image').evaluate((image: HTMLImageElement) => image.decode());
     await settings.locator('#reset-pet').click();
     await expect.poll(async () => (await settings.evaluate(() => window.desktopPlay.getState())).pet.isCustom).toBe(false);
 
@@ -292,6 +296,7 @@ test('comic bubble pages, retention and appearances work without opening setting
     await expect.poll(() => application.windows().some(page => page.url().includes('view=settings'))).toBe(true);
     const settings = application.windows().find(page => page.url().includes('view=settings'))!;
     await expect(settings.locator('#codex-status')).toHaveText('未连接 Codex');
+    await expect(settings.locator('#codex-quotas .quota-empty')).toContainText('未找到 Codex 程序');
     await settingsPage(settings, 'appearance');
     await settings.locator('#select-deepseek').click();
     await expect(pet.locator('.pet-image')).toHaveAttribute('src', './assets/whale.png');

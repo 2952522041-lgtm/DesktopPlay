@@ -20,6 +20,7 @@ import { mountPartners } from './settings/views/pet';
 import { mountAccounts } from './settings/views/account';
 import { mountSystem } from './settings/views/system';
 import { mountPalette } from './settings/views/palette';
+import { setImageSource } from './ui/components';
 import './ui/components.css';
 import './settings/views/studio.css';
 
@@ -183,7 +184,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     phraseDraft[persona] = lines;
   };
   const previewPhrases = () => {
-    element<HTMLImageElement>('phrase-preview-image').src = persona === 'gemini' ? GEMINI_PETS[state.geminiAppearance].url : persona === 'whale' ? './assets/whale.png' : persona === 'dragon' ? GPT_DRAGON_PET.url : GPT_PET.url;
+    setImageSource(element<HTMLImageElement>('phrase-preview-image'), persona === 'gemini' ? GEMINI_PETS[state.geminiAppearance].url : persona === 'whale' ? './assets/whale.png' : persona === 'dragon' ? GPT_DRAGON_PET.url : GPT_PET.url);
     element('phrase-preview-text').textContent = phraseInput.value.split('\n').find(line => line.trim()) ?? '写一句话，给今天一点陪伴。';
     element<HTMLInputElement>('phrase-count').value = String(phraseDisplayDraft[persona].count);
     element<HTMLSelectElement>('phrase-mode').value = phraseDisplayDraft[persona].mode;
@@ -390,7 +391,7 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     state = next;
     palette.update(next);
     const nickname = petNickname(state);
-    element<HTMLImageElement>('companion-image').src = state.pet.url;
+    setImageSource(element<HTMLImageElement>('companion-image'), state.pet.url);
     element('companion-name').textContent = nickname;
     element('companion-name').title = nickname;
     element('companion-mode').textContent = `${state.settings.petMode === 'simple' ? '简洁模式' : '完整模式'} · ${state.activePet === 'deepseek' ? '关注余额与消费' : state.activePet === 'gemini' ? '关注 Gemini 额度' : '关注 Codex 额度'}`;
@@ -436,7 +437,8 @@ export function mountSettings(root: HTMLElement, api: DesktopApi, initial: AppSt
     element('service-message').textContent = [state.error, state.warning, state.balance && !state.balance.isAvailable ? '账户余额暂不可用，请检查账户状态。' : null].filter(Boolean).join(' ');
     element('key-state').textContent = state.hasApiKey ? '已保存 API Key。需要更换时，请输入新的 Key。' : '添加 API Key 后，小鲸鱼会定期为你查看余额。';
     element<HTMLButtonElement>('clear-key').disabled = !state.hasApiKey;
-    element<HTMLImageElement>('pet-preview-image').src = state.pet.url; element('pet-name').textContent = nickname;
+    setImageSource(element<HTMLImageElement>('pet-preview-image'), state.pet.url);
+    element('pet-name').textContent = nickname;
     element<HTMLButtonElement>('refresh').disabled = state.status === 'loading';
     renderPeriod();
     accounts.update(state.ledger);
