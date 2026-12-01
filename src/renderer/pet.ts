@@ -69,7 +69,9 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const refresh = query<HTMLButtonElement>('.bubble-refresh'), confirm = query<HTMLButtonElement>('.bubble-confirm');
   const quickSwitch = query<HTMLButtonElement>('.bubble-quick-switch');
   const pairedPet = () => quickSwitchTarget(state.settings.quickSwitchPair, state.activePet);
-  const more = mountBubbleMore(bubble);
+  const more = mountBubbleMore(bubble, () => {
+    if (!persistent()) schedule();
+  });
   let soundWarning = '';
   const sounds = new PersonaSoundPlayer(api, (_slot, text) => { soundWarning = text; status.textContent = text; status.title = text; });
   const completionSounds = new PersonaSoundPlayer(api, (_slot, text) => { soundWarning = text; status.textContent = text; }, undefined, COMPLETION_SOURCES.map(source => `completion-${source}` as const));
@@ -77,13 +79,13 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const setInteractive = (value: boolean) => { if (interactive !== value) { interactive = value; api.setInteractive(value); } };
   const endCompletion = () => { completionActive = false; activeConversation = null; playback++; completionSounds.stop(); };
   const flushNotices = () => { flushCompletion(); if (!completionActive && !completionQueue.length) { flushAlert(); flushUpdate(); } };
-  const close = () => { clearTimeout(timer); endCompletion(); more.close(false); visible = false; retention = false; hovered = false; notice = ''; bubble.hidden = true; api.setBubbleVisible(false); queueMicrotask(flushNotices); };
+  const close = () => { clearTimeout(timer); endCompletion(); visible = false; more.close(false); retention = false; hovered = false; notice = ''; bubble.hidden = true; api.setBubbleVisible(false); queueMicrotask(flushNotices); };
   const persistent = () => visible && !retention && (noticeKind === 'completion' || noticeKind === 'attention') && !!notice;
   const schedule = (duration = rule().timing.durationSeconds * 1000) => {
     clearTimeout(timer);
     if (!visible || retention || hidden) return;
     if (persistent()) { if (rule().dismissal.mode === 'timed') timer = setTimeout(close, rule().dismissal.seconds * 1000); }
-    else if (!(hovered && rule().timing.hoverDelaySeconds > 0)) timer = setTimeout(close, duration);
+    else if (!more.isOpen && !(hovered && rule().timing.hoverDelaySeconds > 0)) timer = setTimeout(close, duration);
   };
   const updateActionState = () => {
     const serviceStatus = state.activePet === 'gemini' ? state.geminiQuota.status : state.activePet === 'gpt' ? state.codex.status : state.status;
