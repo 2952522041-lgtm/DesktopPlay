@@ -185,14 +185,17 @@ export class DesktopService {
     this.observedZone = zone;
     return zone;
   }
-  private today(account: Account | null, now = this.now(), pending = this.id ? this.pendingZoneReset.has(this.id) : false): DaySummary | null {
-    const zone = this.timeZone();
-    return !pending && account?.timeZone === zone ? account.days.find(d => d.date === dateInZone(now, zone) && d.segmentId === account.segmentId) ?? null : null;
+  get petScale(): number { return this.data.settings.scale; }
+  get snapToEdges(): boolean { return this.data.settings.snapToEdges; }
+
+  private today(account: Account | null, zone: string, pending = this.id ? this.pendingZoneReset.has(this.id) : false): DaySummary | null {
+    if (pending || !account || account.timeZone !== zone) return null;
+    const date = dateInZone(this.now(), zone);
+    return account.days.find(day => day.date === date && day.segmentId === account.segmentId) ?? null;
   }
   getState(): ServiceState {
-    this.timeZone();
     const account = this.account();
-    return structuredClone({ settings: this.data.settings, hasApiKey: !!this.key, balance: account?.balance ?? null, ledger: { today: this.today(account), history: account?.days ?? [] }, status: this.status, error: this.error, warning: this.warning, alert: this.alert });
+    return structuredClone({ settings: this.data.settings, hasApiKey: !!this.key, balance: account?.balance ?? null, ledger: { today: this.today(account, this.timeZone()), history: account?.days ?? [] }, status: this.status, error: this.error, warning: this.warning, alert: this.alert });
   }
   subscribe(callback: (state: ServiceState) => void): () => void { this.listeners.add(callback); return () => { this.listeners.delete(callback); }; }
   private emit(): void { if (!this.disposed) for (const listener of this.listeners) { try { listener(this.getState()); } catch { /* A renderer listener cannot interrupt persistence. */ } } }
@@ -306,7 +309,7 @@ export class DesktopService {
     const low = threshold !== null && amount(account.balance.total) < amount(threshold);
     if (low && !account.low) alert = { id: randomUUID(), kind: 'low-balance', message: '余额低于设置的提醒金额。' };
     account.low = low;
-    const summary = this.today(account, this.now(), false); const today = summary ? `${summary.segmentId}/${summary.date}` : ''; const budget = candidate.settings.dailyBudget;
+    const summary = this.today(account, this.timeZone(), false); const today = summary ? `${summary.segmentId}/${summary.date}` : ''; const budget = candidate.settings.dailyBudget;
     if (summary && budget !== null && amount(summary.spent) >= amount(budget) && !account.budgetDays.includes(today)) { account.budgetDays.push(today); alert = { id: randomUUID(), kind: 'daily-budget', message: '今日已观测消费达到预算。' }; }
     return alert;
   }

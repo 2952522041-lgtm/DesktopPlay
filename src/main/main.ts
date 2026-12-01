@@ -88,7 +88,7 @@ function sendConversationNotice(notice: ConversationNotice): void {
 }
 
 function orientation(): Orientation { return { flipped, verticalFlipped, bubblePlacement }; }
-function getState(): AppState { return { ...service.getState(), petVisible: !!petWindow && !petWindow.isDestroyed() && petWindow.isVisible(), appUpdate: updates?.getState() ?? initialUpdateState(), sounds: sounds.getMetadata(), pet: assets.get(), activePet: assets.getSelected(), gptAppearance: assets.getGptAppearance(), hasCustomGpt: assets.hasCustomGpt(), geminiAppearance: assets.getGeminiAppearance(), geminiQuota: gemini.getState(), geminiIntegration: geminiNotices.status, codex: codex.getState(), codexCompletion: completion.getState(), chatgptCompletion: chatgptCompletion.getState(), deepseekCompletion: deepseekCompletion.getState(), codexAttention: codexAttention.getState(), ...orientation(), effectiveScale: petWindow && !petWindow.isDestroyed() ? petWindow.getBounds().width / PET_WIDTH : service.getState().settings.scale }; }
+function getState(): AppState { return { ...service.getState(), petVisible: !!petWindow && !petWindow.isDestroyed() && petWindow.isVisible(), appUpdate: updates?.getState() ?? initialUpdateState(), sounds: sounds.getMetadata(), pet: assets.get(), activePet: assets.getSelected(), gptAppearance: assets.getGptAppearance(), hasCustomGpt: assets.hasCustomGpt(), geminiAppearance: assets.getGeminiAppearance(), geminiQuota: gemini.getState(), geminiIntegration: geminiNotices.status, codex: codex.getState(), codexCompletion: completion.getState(), chatgptCompletion: chatgptCompletion.getState(), deepseekCompletion: deepseekCompletion.getState(), codexAttention: codexAttention.getState(), ...orientation(), effectiveScale: petWindow && !petWindow.isDestroyed() ? petWindow.getBounds().width / PET_WIDTH : service.petScale }; }
 function publish(): void {
   const state = getState();
   for (const win of [petWindow, settingsWindow]) if (win && !win.isDestroyed() && !win.webContents.isLoadingMainFrame()) win.webContents.send('desktopplay:state', state);
@@ -184,7 +184,7 @@ async function loadWindow(win: BrowserWindow, view: string, page?: 'version'): P
 }
 
 async function createPet(): Promise<void> {
-  const area = screen.getPrimaryDisplay().workArea, size = petSize(fitScale(service.getState().settings.scale, area, assets.get()));
+  const area = screen.getPrimaryDisplay().workArea, size = petSize(fitScale(service.petScale, area, assets.get()));
   let bounds = { ...size, x: area.x + area.width - size.width - 16, y: area.y + area.height - size.height - 8 };
   let savedCharacter: Point | null = null;
   try {
@@ -200,7 +200,7 @@ async function createPet(): Promise<void> {
   } catch { /* First launch uses the lower right corner. */ }
   const anchor = savedCharacter ?? characterOrigin(bounds, orientation(), assets.get());
   const selectedArea = screen.getDisplayNearestPoint({ x: Math.round(anchor.x + 110 * size.width / PET_WIDTH), y: Math.round(anchor.y + 110 * size.width / PET_WIDTH) }).workArea;
-  const placed = placeCharacter(anchor, selectedArea, service.getState().settings.scale, orientation(), false, assets.get());
+  const placed = placeCharacter(anchor, selectedArea, service.petScale, orientation(), false, assets.get());
   bounds = placed.bounds; flipped = placed.flipped; verticalFlipped = placed.verticalFlipped; bubblePlacement = placed.bubblePlacement;
   petWindow = securedWindow({ ...bounds, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: service.getState().settings.alwaysOnTop, show: false, backgroundColor: '#00000000', title: 'DesktopPet · 小鲸鱼' });
   petWindow.on('close', (event) => { if (!quitting) { event.preventDefault(); petWindow?.hide(); } });
@@ -228,7 +228,7 @@ function showPet(): void { petWindow?.showInactive(); restoreToScreen(); }
 async function selectPet(id: BuiltinPetId): Promise<void> {
   assertWritable();
   const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null;
-  await assets.select(id); if (anchor) positionPet(anchor, service.getState().settings.snapToEdges); updateTray(); publish();
+  await assets.select(id); if (anchor) positionPet(anchor, service.snapToEdges); updateTray(); publish();
   if (id === 'gpt') void codex.refresh();
   if (id === 'gemini') void gemini.refresh();
 }
@@ -236,13 +236,13 @@ async function selectGeminiAppearance(id: GeminiAppearance): Promise<void> {
   assertWritable();
   const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null;
   await assets.selectGeminiAppearance(id);
-  if (anchor) positionPet(anchor, service.getState().settings.snapToEdges);
+  if (anchor) positionPet(anchor, service.snapToEdges);
   updateTray(); publish();
 }
 async function selectGptAppearance(id: GptAppearance): Promise<void> {
   assertWritable();
   const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null;
-  await assets.selectGptAppearance(id); if (anchor) positionPet(anchor, service.getState().settings.snapToEdges); updateTray(); publish();
+  await assets.selectGptAppearance(id); if (anchor) positionPet(anchor, service.snapToEdges); updateTray(); publish();
 }
 function refreshCurrent(): void { if (shuttingDown) return; if (assets.getSelected() === 'gpt') void codex.refresh(); else if (assets.getSelected() === 'gemini') void gemini.refresh(); else void service.refresh(); }
 function petMenu(): Electron.MenuItemConstructorOptions[] {
@@ -336,7 +336,7 @@ function positionPet(anchor: Point, snap: boolean): void {
   if (!petWindow || petWindow.isDestroyed()) return;
   const old = petWindow.getBounds(), scale = old.width / PET_WIDTH;
   const area = screen.getDisplayNearestPoint({ x: Math.round(anchor.x + 110 * scale), y: Math.round(anchor.y + 110 * scale) }).workArea;
-  const next = placeCharacter(anchor, area, service.getState().settings.scale, orientation(), snap, assets.get());
+  const next = placeCharacter(anchor, area, service.petScale, orientation(), snap, assets.get());
   const changed = flipped !== next.flipped || verticalFlipped !== next.verticalFlipped || bubblePlacement !== next.bubblePlacement || old.width !== next.bounds.width;
   flipped = next.flipped; verticalFlipped = next.verticalFlipped; bubblePlacement = next.bubblePlacement;
   petWindow.setBounds(next.bounds); scheduleWindowSave();
@@ -359,7 +359,7 @@ function finishDrag(): void {
   if (dragTimer) clearInterval(dragTimer); dragTimer = null;
   if (!dragStart || !petWindow) return;
   const moved = dragStart.moved; dragStart = null;
-  if (moved) positionPet(characterOrigin(petWindow.getBounds(), orientation(), assets.get()), service.getState().settings.snapToEdges);
+  if (moved) positionPet(characterOrigin(petWindow.getBounds(), orientation(), assets.get()), service.snapToEdges);
   updateHitRegion();
 }
 function updateHitRegion(): void {
@@ -523,10 +523,10 @@ function registerIpc(): void {
     const win = BrowserWindow.fromWebContents(event.sender)!;
     const selection = await dialog.showOpenDialog(win, { title: '选择桌宠图片', properties: ['openFile'], filters: [{ name: '角色图片', extensions: ['png', 'webp', 'gif'] }] });
     assertWritable();
-    if (!selection.canceled && selection.filePaths[0]) { const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null; await assets.import(selection.filePaths[0]); if (anchor) positionPet(anchor, service.getState().settings.snapToEdges); updateTray(); publish(); }
+    if (!selection.canceled && selection.filePaths[0]) { const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null; await assets.import(selection.filePaths[0]); if (anchor) positionPet(anchor, service.snapToEdges); updateTray(); publish(); }
     return getState();
   });
-  handle('reset-pet', async () => { const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null; await assets.reset(); if (anchor) positionPet(anchor, service.getState().settings.snapToEdges); updateTray(); publish(); return getState(); });
+  handle('reset-pet', async () => { const anchor = petWindow ? characterOrigin(petWindow.getBounds(), orientation(), assets.get()) : null; await assets.reset(); if (anchor) positionPet(anchor, service.snapToEdges); updateTray(); publish(); return getState(); });
   handle('open-settings', (_event, page) => { if (page !== undefined && page !== 'version') throw new Error('设置页面无效。'); return openSettings(page); });
   handle('show-menu', () => {
     Menu.buildFromTemplate([modeMenu(), { label: '切换桌宠', submenu: petMenu() }, { label: assets.getSelected() === 'gemini' ? 'Gemini 造型' : 'GPT 造型', submenu: appearanceMenu() }, { label: '设置、余额与额度', click: () => { void openSettings(); } }, { label: '刷新当前额度', click: refreshCurrent }, { type: 'separator' }, { label: '隐藏桌宠', click: () => petWindow?.hide() }, { label: '退出', click: () => { if (!uninstallBusy && !updateBusy) app.quit(); } }]).popup({ window: petWindow ?? undefined });
