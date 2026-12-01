@@ -61,7 +61,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
         <button class="bubble-mode" type="button"></button>
         <button class="bubble-settings" type="button">打开设置</button>
       </div>
-    </div></section><button type="button" class="pet-character"><span class="pet-mirror"><img class="pet-image" draggable="false" alt=""></span>${demo ? '<span class="pet-demo">本地演示</span>' : ''}</button></div>`;
+    </div></section><button type="button" class="pet-character"><span class="pet-mirror"><span class="pet-idle"><img class="pet-image" draggable="false" alt=""></span></span>${demo ? '<span class="pet-demo">本地演示</span>' : ''}</button></div>`;
   const query = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const canvas = query('.pet-canvas'), character = query<HTMLButtonElement>('.pet-character'), image = query<HTMLImageElement>('.pet-image');
   const updateTheme = mountPetTheme(canvas);
@@ -206,6 +206,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     const timingChanged = JSON.stringify(rule().dismissal) !== JSON.stringify(resolveBubble(next.settings.bubbleProfilesByPersona, persona(next), scenario()).dismissal) || (!persistent() && JSON.stringify(state.settings.bubbleProfilesByPersona) !== JSON.stringify(next.settings.bubbleProfilesByPersona));
     if (changedPet || state.sounds[persona(state)].press.revision !== next.sounds[persona(next)].press.revision || state.sounds[persona(state)].release.revision !== next.sounds[persona(next)].release.revision) soundWarning = '';
     state = next; hidden = !state.petVisible;
+    canvas.toggleAttribute('data-idle-motion', !hidden && !state.pet.isCustom);
     updateTheme(state);
     if (hidden) {
       clearCompletionPending();
@@ -302,7 +303,7 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     if (disposed || !event || typeof event.version !== 'string' || event.version.length > 100 || updatesSeen.has(event.version)) return;
     updatesSeen.add(event.version); pendingUpdate = event.version; flushUpdate();
   });
-  const stopHidden = api.onPetHidden(() => { hidden = true; pendingUpdate = null; pendingAlert = null; clearCompletionPending(); close(); sounds.stop(); });
+  const stopHidden = api.onPetHidden(() => { hidden = true; canvas.removeAttribute('data-idle-motion'); pendingUpdate = null; pendingAlert = null; clearCompletionPending(); close(); sounds.stop(); });
   const refreshPeriod = () => { if (visible && !document.hidden) render(); };
   window.addEventListener('focus', refreshPeriod);
   document.addEventListener('visibilitychange', refreshPeriod);
