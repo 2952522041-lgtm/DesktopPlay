@@ -1,6 +1,9 @@
-export async function samplePetColors(url: string): Promise<string[]> {
+import type { PetAsset } from '../shared/types';
+
+export async function samplePetColors(pet: PetAsset): Promise<string[]> {
   const image = new Image();
-  image.src = url;
+  if (pet.isCustom) image.crossOrigin = 'anonymous';
+  image.src = pet.url;
   await image.decode();
   const canvas = document.createElement('canvas');
   const scale = 48 / Math.max(image.naturalWidth, image.naturalHeight);

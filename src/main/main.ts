@@ -4,7 +4,7 @@ import { GeminiNotices } from './services/gemini-notices';
 import { CodexAttentionService, supportsCodexHooks } from './services/codex-attention';
 import { createHash } from 'node:crypto';
 import { DeepseekCompletionService } from './services/deepseek-completion';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import os from 'node:os';
@@ -19,7 +19,7 @@ import { PortableUpdateBackend } from './services/portable-update';
 import { PortableUpdateManager } from './portable-update';
 import { APP_VERSION } from '../shared/defaults';
 import { initialUpdateState } from '../shared/app-update';
-import { PetAssets } from './pet-assets';
+import { PET_IMAGE_SCHEME, PetAssets } from './pet-assets';
 import { SoundAssets } from './sound-assets';
 import { UninstallManager } from './uninstall';
 import { characterOrigin, fitScale, petSize, placeCharacter } from './geometry';
@@ -28,6 +28,7 @@ import { contains, getPetLayout, PET_WIDTH } from '../shared/pet-layout';
 import type { AppState, AppSettings, BuiltinPetId, GeminiAppearance, GptAppearance, BubblePlacement, CodexCompletionNotice, ConversationNotice } from '../shared/types';
 
 app.setName('DesktopPet');
+protocol.registerSchemesAsPrivileged([{ scheme: PET_IMAGE_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } }]);
 app.setAppUserModelId('io.github.forestwood.desktopplay');
 // Isolated profiles are supported only by development/test builds.
 if (!app.isPackaged && process.env.DESKTOPPLAY_USER_DATA) app.setPath('userData', path.resolve(process.env.DESKTOPPLAY_USER_DATA));
@@ -97,6 +98,8 @@ function publish(): void {
 async function start(): Promise<void> {
   await mkdir(dataDir, { recursive: true });
   assets = new PetAssets(dataDir); await assets.init();
+  const rendererOrigin = devUrl ? new URL(devUrl).origin : 'file://';
+  protocol.handle(PET_IMAGE_SCHEME, request => assets.imageResponse(request, rendererOrigin));
   sounds = new SoundAssets(dataDir); await sounds.init();
   uninstaller = new UninstallManager({ isPackaged: app.isPackaged, exePath: process.execPath, portablePath: process.env.PORTABLE_EXECUTABLE_FILE, dataDir, appDataDir: app.getPath('appData'), tempDir: app.getPath('temp'), helperPath: path.join(__dirname, 'uninstall-helper.ps1') });
   service = new DesktopService({ dataDir, secrets: safeStorage });

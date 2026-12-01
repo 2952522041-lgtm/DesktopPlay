@@ -172,7 +172,7 @@ export function mountPalette(section: HTMLElement, initial: AppState, changed: (
     sampleStatus.textContent = '';
     samples.replaceChildren();
     try {
-      const colors = await samplePetColors(state.pet.url);
+      const colors = await samplePetColors(state.pet);
       if (ticket !== sampleTicket) return;
       if (!colors.length) sampleStatus.textContent = '角色图片里没有可取色的不透明像素。';
       for (const hex of colors) {

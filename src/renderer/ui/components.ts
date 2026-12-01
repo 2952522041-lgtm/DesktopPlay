@@ -1,5 +1,9 @@
 type StatusTone = 'ok' | 'info' | 'warn' | 'err' | 'off';
 
+export function setImageSource(image: HTMLImageElement, url: string) {
+  if (image.getAttribute('src') !== url) image.src = url;
+}
+
 export function card(...content: (Node | string)[]) {
   const element = document.createElement('article');
   element.className = 'ui-card';
