@@ -121,7 +121,12 @@ export function renderQuota(root: HTMLElement, quota: CodexQuotaState, compact: 
   root.classList.toggle('quota-stale', quotaIsStale(quota));
   if (!simple) add(root, 'span', 'quota-plan-badge', planLabel(quota.planType));
   if (!quota.buckets.length) {
-    add(root, 'p', 'quota-empty', quota.status === 'loading' ? '正在读取额度与重置时间…' : '额度未知 · 请先登录本机 Codex。');
+    let message = '尚未读取 Codex 额度，请刷新。';
+    if (demo) message = '演示数据未提供额度窗口。';
+    else if (quota.status === 'loading') message = '正在读取额度与重置时间…';
+    else if (quota.error) message = quota.error;
+    else if (quota.status === 'ready') message = 'Codex 未提供额度窗口。';
+    add(root, 'p', 'quota-empty', message);
   }
   const main = mainQuotaBucket(quota);
   for (const bucket of main ? [main, ...quota.buckets.filter(bucket => bucket !== main)] : []) {
@@ -158,5 +163,5 @@ export function renderQuota(root: HTMLElement, quota: CodexQuotaState, compact: 
       }
     }
   }
-  if (!compact && quota.error) add(root, 'p', 'service-message', quota.error);
+  if (!compact && quota.buckets.length && quota.error) add(root, 'p', 'service-message', quota.error);
 }

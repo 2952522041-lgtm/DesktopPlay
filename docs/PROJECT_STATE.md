@@ -4,7 +4,8 @@
 
 ## 当前任务
 
-- [T051／R052](tasks/T051-idle-motion.md) 为五款内置桌宠加入了各自的三组随机待机动作。实现提交为 `225b438`，构建、345 项单测和 25 项 Electron 冒烟通过，待上游审查。[动作预览](previews/T051/idle-actions.webp)
+- [T051／R052](tasks/T051-idle-motion.md) 为五款内置桌宠加入了各自的三组随机待机动作。实现提交为 `225b438`，待上游审查。[PR #50](https://github.com/Forest-Wood/DesktopPlay/pull/50) · [动作预览](previews/T051/idle-actions.webp)
+- [T050／R051](tasks/T050-desktop-reliability.md) 的 Codex 路径重新发现、更新取消后重试、拖动设置读取、自定义图片按需加载和菜单计时修复已合入主线 `31e2649`。[PR #49](https://github.com/Forest-Wood/DesktopPlay/pull/49)
 
 - [T049／R050](tasks/T049-release-v230.md) 已发布 [v2.3.0](https://github.com/Forest-Wood/DesktopPlay/releases/tag/v2.3.0)，标签指向主线 `7eb48be`。完整 Windows CI、发布工作流及六项公开附件的下载校验均通过。[发布 PR #47](https://github.com/Forest-Wood/DesktopPlay/pull/47)
 - [T047／R048](tasks/T047-gemini-quota-layout.md) 与 [T048／R049](tasks/T048-quick-pet-switch.md) 已通过 [PR #46](https://github.com/Forest-Wood/DesktopPlay/pull/46) 合入主线 `a440330`，提供 Gemini 双列额度气泡与双桌宠快捷切换。
@@ -35,11 +36,11 @@
 
 - T047／T048 已滚动清理 T045、T046 的临时验证产物与草稿。保留已登记的 T045 工作树。T049 已清理 T047 隔离验证产物，保留 T048 截图。
 
-- 2026-11-12 GPT 额度只读排查（工作区 HEAD `cc318be`，保留全部既有 T022 未提交修改）：运行中安装版为 `D:\DesktopPet` v1.1.0，进程启动于 11-09，现存 VS Code Codex 扩展目录创建于 11-11。通过当前 `codex-quota.ts` 的发现及只读请求函数实测额度读取、解析成功，未记录账户身份或凭据。安装包代码与源代码均只在初始化发现程序，刷新失败不重新发现；旧扩展路径失效为高概率原因，未直接读取运行中缓存路径。建议完全退出并重开桌宠验证；尚未重启、未确认 UI 恢复、未修改业务代码或真实配置。诊断临时构建已在后续目录复核时确认不存在。若后续修复自动重新发现，另建任务分支；本次仅新增此排查记录，不归入 T022 实现结果。
+- 2026-11-12 曾观察到 VS Code 扩展目录更新后旧版桌宠额度读取失败，现场未确认根因。T050 已用隔离程序路径验证重新发现和恢复读取。
 
 - DeepSeek 内置已核实的 2026 假期；后续年份涉及假期的时段和切换时间待核实。峰谷只描述模型调用收费时段，不拆分历史消费；账本兼容和分段规则见 DESIGN。
 - [T015](tasks/T015-gpt-attention.md)／[T017](tasks/T017-hook-diagnosis.md)：真实 ChatGPT／VS Code 完整 GUI 矩阵及重新加载会话后的 hook 恢复仍待用户环境验收。隔离协议验证不替代真实客户端验收。
 - 原生鼠标间歇偏移仍无根因结论，见 T010／T014／T022；T022 当前实现及基准对照均复现按住时位置偏移，不能用早期单次通过认定已解决。
 - 受限 Electron 存在启动超时／AppContainer 环境限制；隔离测试可在沙箱外运行，保持应用 Electron 沙箱启用。测试不得使用真实账户、账本或修改真实客户端设置。
 - appId、`%APPDATA%\DesktopPlay` 及安装／portable 共用数据保持兼容。等待与完成提示默认点击前常驻，可按场景设置定时关闭，隐藏／退出清空，不补历史。
-- T050／R051 的桌面可靠性修复在 [PR #49](https://github.com/Forest-Wood/DesktopPlay/pull/49) 独立审查。下一独立任务编号为 T052／R053。
+- 下一独立任务编号为 T052／R053。

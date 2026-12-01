@@ -59,6 +59,21 @@ it('cancels a pending download, supports retry, and only prepares installation o
   const prepared = await f.service.prepareInstall(); expect(f.service.getState().status).toBe('installing'); expect(prepared.commit).not.toHaveBeenCalled();
   await prepared.cancel(); f.service.installCancelled(); expect(f.service.getState().status).toBe('ready');
 });
+it('restores the available release when a cancelled download finishes verification', async () => {
+  let finishVerification!: () => void;
+  const verification = new Promise<void>(resolve => { finishVerification = resolve; });
+  const f = await fixture({ download: async progress => {
+    progress({ transferred: 20, total: 20 });
+    await verification;
+  } });
+  await f.service.check();
+  const download = f.service.download();
+  const cancelled = f.service.cancelDownload();
+  finishVerification();
+  await download;
+  expect(await cancelled).toMatchObject({ status: 'available', progress: 0, transferred: 0, total: 0, error: null });
+  expect((await f.service.download()).status).toBe('ready');
+});
 it.each(['UPDATE_RATE_LIMIT', 'UPDATE_ASSETS', 'UPDATE_CHECKSUM', 'ETIMEDOUT'])('sanitizes %s and retries a failed check', async code => {
   const f = await fixture({ check: vi.fn().mockRejectedValueOnce(Object.assign(new Error('secret-url-token'), { code })).mockResolvedValue(candidate) });
   expect((await f.service.check()).status).toBe('error'); expect(f.service.getState().error).not.toContain('secret');

@@ -143,6 +143,16 @@ test('completion bubbles persist through timing/hover, merge deferred events, us
     await pet.evaluate(() => window.desktopPlay.updateSettings({ bubbleDurationSeconds: 3, bubbleHoverDelaySeconds: 0 }));
 
     await pet.locator('.pet-character').dispatchEvent('click', { detail: 0 });
+    const more = pet.locator('.bubble-more');
+    await more.press('Enter');
+    await pet.clock.fastForward(5000);
+    await expect(pet.getByRole('dialog', { name: '更多操作' })).toBeVisible();
+    await pet.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await pet.clock.fastForward(3000);
+    await expect(bubble).toBeHidden();
+
+    await pet.locator('.pet-character').dispatchEvent('click', { detail: 0 });
     await pet.locator('.bubble-more').dispatchEvent('click');
     await pet.locator('.bubble-switch').dispatchEvent('click');
     await emit('pending-one'); await emit('pending-two', 'chatgpt-work'); await pet.clock.runFor(150);

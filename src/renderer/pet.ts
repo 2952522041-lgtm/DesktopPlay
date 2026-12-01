@@ -14,6 +14,7 @@ import { petNickname } from '../shared/pet-nicknames';
 import { mountBubbleMore } from './bubble-more';
 import { mountPetTheme } from './theme';
 import { PetIdleActions } from './pet-idle-actions';
+import { setImageSource } from './ui/components';
 import './pet-bubble.css';
 
 const NOTICE_SOURCES: Record<CompletionSource, string> = {
@@ -78,7 +79,9 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const refresh = query<HTMLButtonElement>('.bubble-refresh'), confirm = query<HTMLButtonElement>('.bubble-confirm');
   const quickSwitch = query<HTMLButtonElement>('.bubble-quick-switch');
   const pairedPet = () => quickSwitchTarget(state.settings.quickSwitchPair, state.activePet);
-  const more = mountBubbleMore(bubble);
+  const more = mountBubbleMore(bubble, () => {
+    if (!persistent()) schedule();
+  });
   let soundWarning = '';
   const sounds = new PersonaSoundPlayer(api, (_slot, text) => { soundWarning = text; status.textContent = text; status.title = text; });
   const completionSounds = new PersonaSoundPlayer(api, (_slot, text) => { soundWarning = text; status.textContent = text; }, undefined, COMPLETION_SOURCES.map(source => `completion-${source}` as const));
@@ -86,13 +89,25 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
   const setInteractive = (value: boolean) => { if (interactive !== value) { interactive = value; api.setInteractive(value); } };
   const endCompletion = () => { completionActive = false; activeConversation = null; playback++; completionSounds.stop(); };
   const flushNotices = () => { flushCompletion(); if (!completionActive && !completionQueue.length) { flushAlert(); flushUpdate(); } };
-  const close = () => { clearTimeout(timer); endCompletion(); more.close(false); visible = false; retention = false; hovered = false; notice = ''; bubble.hidden = true; syncIdle(); api.setBubbleVisible(false); queueMicrotask(flushNotices); };
+  const close = () => {
+    clearTimeout(timer);
+    endCompletion();
+    visible = false;
+    more.close(false);
+    retention = false;
+    hovered = false;
+    notice = '';
+    bubble.hidden = true;
+    syncIdle();
+    api.setBubbleVisible(false);
+    queueMicrotask(flushNotices);
+  };
   const persistent = () => visible && !retention && (noticeKind === 'completion' || noticeKind === 'attention') && !!notice;
   const schedule = (duration = rule().timing.durationSeconds * 1000) => {
     clearTimeout(timer);
     if (!visible || retention || hidden) return;
     if (persistent()) { if (rule().dismissal.mode === 'timed') timer = setTimeout(close, rule().dismissal.seconds * 1000); }
-    else if (!(hovered && rule().timing.hoverDelaySeconds > 0)) timer = setTimeout(close, duration);
+    else if (!more.isOpen && !(hovered && rule().timing.hoverDelaySeconds > 0)) timer = setTimeout(close, duration);
   };
   const updateActionState = () => {
     const serviceStatus = state.activePet === 'gemini' ? state.geminiQuota.status : state.activePet === 'gpt' ? state.codex.status : state.status;
@@ -240,7 +255,8 @@ export function mountPet(root: HTMLElement, api: DesktopApi, initial: AppState, 
     for (const [element, rect] of [[character, layout.character], [bubble, layout.bubble]] as const) { element.style.left = `${rect.x}px`; element.style.top = `${rect.y}px`; element.style.width = `${rect.width}px`; element.style.height = `${rect.height}px`; }
     image.style.left = `${layout.image.x}px`; image.style.top = `${layout.image.y}px`; image.style.width = `${layout.image.width}px`; image.style.height = `${layout.image.height}px`;
     canvas.classList.toggle('flipped', state.flipped); canvas.classList.toggle('vertical-flipped', state.verticalFlipped); canvas.classList.toggle('bubble-below', state.bubblePlacement === 'below');
-    canvas.classList.toggle('gpt-theme', state.activePet === 'gpt'); canvas.classList.toggle('dragon-theme', state.activePet === 'gpt' && state.gptAppearance === 'dragon'); canvas.classList.toggle('gemini-theme', state.activePet === 'gemini'); image.src = state.pet.url;
+    canvas.classList.toggle('gpt-theme', state.activePet === 'gpt'); canvas.classList.toggle('dragon-theme', state.activePet === 'gpt' && state.gptAppearance === 'dragon'); canvas.classList.toggle('gemini-theme', state.activePet === 'gemini');
+    setImageSource(image, state.pet.url);
     character.setAttribute('aria-label', `${petNickname(state)}，${simple() ? '点击查看剩余额度' : '点击切换用量、小报告和陪伴短句'}，拖动调整位置，右键打开菜单`);
     render();
     if (state.alert && state.alert.id !== lastAlertId) { lastAlertId = state.alert.id; if (!hidden && !simple()) pendingAlert = state.alert; }

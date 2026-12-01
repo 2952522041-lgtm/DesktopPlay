@@ -37,7 +37,8 @@ describe('two independent pet profiles', () => {
   it('migrates legacy GPT custom images and keeps them across built-in switches and restarts', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'desktopplay-pets-'));
     try {
-      const custom = { name: 'legacy-gpt.png', data: (await readFile('public/assets/whale.png')).toString('base64') };
+      const image = await readFile('public/assets/whale.png');
+      const custom = { name: 'legacy-gpt.png', data: image.toString('base64') };
       await writeFile(path.join(directory, 'gpt-pet.json'), JSON.stringify(custom));
       await writeFile(path.join(directory, 'pet-selection.json'), JSON.stringify({ activePet: 'gpt' }));
       const pets = new PetAssets(directory); await pets.init();
@@ -53,7 +54,19 @@ describe('two independent pet profiles', () => {
       expect(restarted.get().url).toBe('./assets/gpt.png');
       await restarted.selectGptAppearance('custom');
       expect(restarted.get()).toMatchObject({ name: custom.name, isCustom: true });
+      const url = restarted.get().url;
+      const request = Object.assign(new Request(url), { initiatorOrigin: 'file://' });
+      const response = restarted.imageResponse(request, 'file://');
+      expect(response.headers.get('Content-Type')).toBe('image/png');
+      expect(Buffer.from(await response.arrayBuffer()).equals(image)).toBe(true);
+      const otherOrigin = Object.assign(new Request(url), { initiatorOrigin: 'https://example.com' });
+      expect(restarted.imageResponse(otherOrigin, 'file://').status).toBe(403);
+      await restarted.import(path.resolve('public/assets/gpt.png'));
+      expect(restarted.get().url).not.toBe(url);
+      expect(restarted.imageResponse(request, 'file://').status).toBe(404);
+      const replacement = Object.assign(new Request(restarted.get().url), { initiatorOrigin: 'file://' });
       await restarted.reset();
+      expect(restarted.imageResponse(replacement, 'file://').status).toBe(404);
       expect(restarted.getGptAppearance()).toBe('classic');
       expect(restarted.hasCustomGpt()).toBe(false);
       await expect(readFile(path.join(directory, 'gpt-pet.json'))).rejects.toMatchObject({ code: 'ENOENT' });
