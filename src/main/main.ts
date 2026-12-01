@@ -144,7 +144,7 @@ async function start(): Promise<void> {
   applySettings();
   startCodexTimer();
   if (assets.getSelected() === 'gemini') void gemini.refresh();
-  if (assets.getSelected() === 'gpt') void codex.refresh();
+  if (assets.getSelected() === 'gpt') void codex.refresh('automatic');
   screen.on('display-added', restoreToScreen);
   screen.on('display-removed', restoreToScreen);
   screen.on('display-metrics-changed', restoreToScreen);
@@ -156,7 +156,7 @@ async function start(): Promise<void> {
 function startCodexTimer(): void {
   if (codexTimer) clearInterval(codexTimer);
   codexTimer = setInterval(() => { if (shuttingDown) return;
-    if (assets.getSelected() === 'gpt' || settingsWindow?.isVisible()) void codex.refresh();
+    if (assets.getSelected() === 'gpt' || settingsWindow?.isVisible()) void codex.refresh('automatic');
     if (assets.getSelected() === 'gemini') void gemini.refresh(); }, 60000);
 }
 function assertWritable(): void { if (shuttingDown) throw new Error('正在准备卸载，请等待。'); }

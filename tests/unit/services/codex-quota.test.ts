@@ -117,6 +117,67 @@ describe('Codex quota service', () => {
     await service.init(); await service.refresh(); expect(service.getState()).toMatchObject({ status: 'unavailable', available: false }); expect(runner).not.toHaveBeenCalled();
     await expect(service.setExecutablePath('codex.cmd')).rejects.toThrow();
   });
+  it.each(['manual', 'automatic'] as const)('recovers a Codex installed after startup on %s refresh', async mode => {
+    vi.useFakeTimers();
+    const discoverExecutable = vi.fn().mockResolvedValueOnce(null).mockResolvedValue('installed/codex.exe');
+    const requestRunner = vi.fn().mockResolvedValue(response);
+    const service = new CodexQuotaService({ cwd: '.', discoverExecutable, requestRunner }); services.push(service);
+    await service.init();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await service.refresh('automatic');
+    expect(discoverExecutable).toHaveBeenCalledOnce();
+    expect(requestRunner).not.toHaveBeenCalled();
+    if (mode === 'automatic') await vi.advanceTimersByTimeAsync(4 * 60_000);
+    const first = service.refresh(mode);
+    expect(service.refresh(mode)).toBe(first);
+    expect(await first).toMatchObject({ available: true, status: 'ready' });
+    expect(discoverExecutable).toHaveBeenCalledTimes(2);
+    expect(requestRunner).toHaveBeenCalledOnce();
+  });
+  it('retries a removed extension executable once with the newly discovered version', async () => {
+    const discoverExecutable = vi.fn().mockResolvedValueOnce('v1/codex.exe').mockResolvedValueOnce('v2/codex.exe');
+    const service = new CodexQuotaService({ cwd: '.', discoverExecutable }); services.push(service);
+    await service.init();
+    const old = childFixture();
+    const pending = service.refresh();
+    const replacement = childFixture();
+    old.emit('error', Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2));
+    replacement.stdout.write(JSON.stringify({ id: 1, result: {} }) + '\n');
+    replacement.stdout.write(JSON.stringify({ id: 2, result: response }) + '\n');
+    expect(await pending).toMatchObject({ available: true, status: 'ready', planType: 'plus' });
+    expect(vi.mocked(spawn).mock.calls.map(call => call[0])).toEqual(['v1/codex.exe', 'v2/codex.exe']);
+    expect(service.getExecutablePath()).toBe('v2/codex.exe');
+  });
+  it('keeps the last quota when the executable vanishes, with actionable errors and no immediate background relaunch', async () => {
+    const discoverExecutable = vi.fn().mockResolvedValueOnce('v1/codex.exe').mockResolvedValue(null);
+    const service = new CodexQuotaService({ cwd: '.', discoverExecutable }); services.push(service);
+    await service.init();
+    const child = childFixture();
+    const working = service.refresh();
+    child.stdout.write(JSON.stringify({ id: 1, result: {} }) + '\n');
+    child.stdout.write(JSON.stringify({ id: 2, result: response }) + '\n');
+    const before = await working;
+    const removed = childFixture();
+    const refresh = service.refresh();
+    removed.emit('error', Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    expect(await refresh).toMatchObject({ status: 'unavailable', available: false, buckets: before.buckets, updatedAt: before.updatedAt, error: expect.stringContaining('未找到 Codex 程序') });
+    await service.refresh('automatic');
+    expect(discoverExecutable).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
+  it('does not start a newly discovered executable after a refresh is paused', async () => {
+    let finish!: (path: string) => void;
+    const discoverExecutable = vi.fn().mockResolvedValueOnce(null).mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+    const service = new CodexQuotaService({ cwd: '.', discoverExecutable }); services.push(service);
+    await service.init();
+    const pending = service.refresh();
+    service.pause(); await service.drain(); await pending;
+    service.resume(); finish('installed/codex.exe'); await Promise.resolve();
+    expect(spawn).not.toHaveBeenCalled();
+    expect(service.getExecutablePath()).toBeNull();
+    expect(service.getState()).toMatchObject({ status: 'unavailable', available: false });
+  });
   it('drains an aborted refresh before switching executable, clears old data, and refreshes the new executable', async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'desktopplay-quota-')); directories.push(directory);
     const executable = path.join(directory, 'codex.exe'); await fs.writeFile(executable, 'MZtest-native-header');

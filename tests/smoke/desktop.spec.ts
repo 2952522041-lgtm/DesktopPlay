@@ -292,6 +292,7 @@ test('comic bubble pages, retention and appearances work without opening setting
     await expect.poll(() => application.windows().some(page => page.url().includes('view=settings'))).toBe(true);
     const settings = application.windows().find(page => page.url().includes('view=settings'))!;
     await expect(settings.locator('#codex-status')).toHaveText('未连接 Codex');
+    await expect(settings.locator('#codex-quotas .quota-empty')).toContainText('未找到 Codex 程序');
     await settingsPage(settings, 'appearance');
     await settings.locator('#select-deepseek').click();
     await expect(pet.locator('.pet-image')).toHaveAttribute('src', './assets/whale.png');
